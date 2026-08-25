@@ -13,7 +13,10 @@ $answer = $shell.Popup(
 
 if ($answer -ne 6) { exit 0 }
 
-$out = & (Join-Path $PSScriptRoot 'sync.ps1') 2>&1 | Out-String
+# 不要加 2>&1：PowerShell 5.1 會把原生指令（git）的 stderr 包成 ErrorRecord，
+# 配上 sync.ps1 裡的 ErrorActionPreference='Stop' 會被 git 的無害警告噎到。
+# sync.ps1 用 Write-Output，正常輸出從成功串流就抓得到。
+$out = & (Join-Path $PSScriptRoot 'sync.ps1') | Out-String
 
 if ($LASTEXITCODE -eq 0 -and $out -notmatch '\[失敗\]') {
   $shell.Popup($out, 20, '同步完成', 64) | Out-Null   # 64 = 資訊圖示
