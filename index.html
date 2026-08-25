@@ -1,0 +1,2479 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>牌庫權重編輯器</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1117;--surface:#181c27;--surface2:#1e2436;--surface3:#242b3e;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#e8eaf0;--muted:#6b7280;--muted2:#4b5563;
+  --accent:#4f8ef7;--accent2:#38bdf8;
+  --green:#34d399;--amber:#f59e42;--red:#f87171;--purple:#a78bfa;
+  --mono:'DM Mono',monospace;--display:'Syne',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px}
+
+/* ---- NAV ---- */
+.nav{display:flex;align-items:center;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border);height:52px;gap:0;position:sticky;top:0;z-index:200}
+.nav-logo{font-family:var(--display);font-size:15px;font-weight:700;letter-spacing:-0.02em;margin-right:24px;display:flex;align-items:center;gap:8px}
+.nav-badge{background:var(--accent);color:#fff;font-size:9px;font-weight:600;font-family:var(--mono);padding:2px 6px;border-radius:3px;letter-spacing:0.05em}
+.tab{padding:0 16px;height:52px;display:flex;align-items:center;border-bottom:2px solid transparent;cursor:pointer;font-size:12px;color:var(--muted);transition:all 0.15s;white-space:nowrap;border-top:none;border-left:none;border-right:none;background:none;font-family:var(--mono)}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.nav-right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-shrink:0}
+
+/* ---- BUTTONS ---- */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 14px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--mono);font-size:12px;cursor:pointer;transition:all 0.15s;white-space:nowrap}
+.btn:hover{border-color:rgba(255,255,255,0.22);background:var(--surface3)}
+.btn:active{transform:scale(0.98)}
+.btn.accent{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.accent:hover{background:#3a7ee8}
+.btn.warn{background:rgba(245,158,66,0.12);border-color:rgba(245,158,66,0.3);color:var(--amber)}
+.btn svg{width:12px;height:12px;flex-shrink:0}
+
+/* ---- PAGES ---- */
+.page{display:none}
+.page.active{display:block}
+
+/* ---- DROP ---- */
+#dropOverlay{position:fixed;inset:0;background:rgba(10,12,20,0.96);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+.drop-box{border:1.5px dashed rgba(79,142,247,0.4);border-radius:16px;padding:56px 72px;text-align:center;cursor:pointer;transition:all 0.2s;background:var(--surface)}
+.drop-box.over{border-color:var(--accent);background:rgba(79,142,247,0.07)}
+.drop-title{font-family:var(--display);font-size:20px;font-weight:700;margin-bottom:6px}
+.drop-sub{color:var(--muted);font-size:11px;line-height:1.8}
+
+/* ---- STATS PAGE ---- */
+.stats-page{padding:20px 24px;max-width:1100px}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:20px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.kpi-label{font-size:10px;color:var(--muted);margin-bottom:6px;letter-spacing:0.06em;text-transform:uppercase}
+.kpi-val{font-size:22px;font-weight:500;font-family:var(--display);letter-spacing:-0.02em}
+.kpi-val.green{color:var(--green)}
+.kpi-val.amber{color:var(--amber)}
+.kpi-val.accent{color:var(--accent)}
+.kpi-val.purple{color:var(--purple)}
+.kpi-sub{font-size:10px;color:var(--muted2);margin-top:3px}
+.section-title{font-family:var(--display);font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0.04em;text-transform:uppercase;margin:20px 0 10px}
+.dist-table{width:100%;border-collapse:collapse}
+.dist-table th{text-align:right;padding:7px 10px;font-size:10px;color:var(--muted2);font-weight:500;letter-spacing:0.06em;text-transform:uppercase;border-bottom:1px solid var(--border2)}
+.dist-table th:first-child{text-align:left}
+.dist-table td{text-align:right;padding:6px 10px;font-size:12px;border-bottom:1px solid var(--border);font-family:var(--mono)}
+.dist-table td:first-child{text-align:left;color:var(--text);font-weight:500}
+.dist-table tr:hover td{background:var(--surface2)}
+.bar-cell{position:relative}
+.bar-bg{position:absolute;left:0;top:0;bottom:0;background:rgba(79,142,247,0.12);border-radius:2px;transition:width 0.3s}
+.bar-val{position:relative;z-index:1}
+.note-box{background:rgba(79,142,247,0.08);border:1px solid rgba(79,142,247,0.2);border-radius:8px;padding:12px 16px;font-size:11px;color:var(--muted);line-height:1.6;margin-top:16px}
+.note-box strong{color:var(--accent2)}
+.sub-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+/* ---- EDITOR PAGE ---- */
+.editor-toolbar{display:flex;gap:8px;align-items:center;padding:10px 24px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.search-wrap{position:relative;flex:1;min-width:180px;max-width:300px}
+.search-wrap input{width:100%;padding:6px 10px 6px 30px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--mono);font-size:12px}
+.search-wrap input:focus{outline:none;border-color:var(--accent)}
+.search-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);width:12px;height:12px}
+select.filter{padding:6px 9px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--mono);font-size:12px;cursor:pointer}
+select.filter:focus{outline:none;border-color:var(--accent)}
+.changes-pill{background:rgba(245,158,66,0.15);border:1px solid rgba(245,158,66,0.3);color:var(--amber);font-size:11px;padding:3px 10px;border-radius:20px;display:none}
+
+.table-wrap{overflow:auto;padding:0 24px 24px}
+.edit-table thead th{position:sticky;top:0;z-index:60;background:var(--bg)}
+table.edit-table{width:100%;border-collapse:collapse;min-width:640px}
+.edit-table thead tr{border-bottom:1px solid var(--border2)}
+.edit-table thead th{text-align:left;padding:9px 10px;font-size:10px;color:var(--muted2);font-weight:500;letter-spacing:0.06em;text-transform:uppercase;white-space:nowrap}
+.edit-table thead th:last-child{text-align:right}
+.edit-table tbody tr{border-bottom:1px solid var(--border);transition:background 0.1s}
+.edit-table tbody tr:hover{background:var(--surface2)}
+.edit-table tbody tr.changed-row{background:rgba(245,158,66,0.05)}
+.edit-table tbody tr.changed-row:hover{background:rgba(245,158,66,0.09)}
+.edit-table td{padding:5px 10px;font-size:12px;white-space:nowrap}
+.name-col{color:var(--text)}
+.num-col{color:var(--muted);text-align:right;font-size:11px}
+.avg-col{text-align:right;font-size:11px}
+.w-col{text-align:right;width:130px}
+.lvl-dot{display:inline-block;width:5px;height:5px;border-radius:50%;margin-right:6px;vertical-align:middle;flex-shrink:0}
+.d0{background:var(--accent)}.d1{background:var(--accent2)}.d2{background:var(--green)}.d3{background:var(--amber)}
+.indent{display:inline-block;width:1px;height:16px;background:var(--border2);margin-right:8px;vertical-align:middle}
+.w-input{width:108px;padding:4px 8px;text-align:right;border-radius:4px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--mono);font-size:12px;transition:all 0.15s}
+.w-input:focus{outline:none;border-color:var(--accent)}
+.w-input.mod{border-color:rgba(245,158,66,0.5);background:rgba(245,158,66,0.06);color:var(--amber)}
+.w-input.zero-pool{border-color:rgba(248,113,113,0.6);background:rgba(248,113,113,0.1);color:var(--red)}
+.live-stat{display:flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:4px 10px}
+.ls-label{font-size:9px;color:var(--muted);letter-spacing:0.04em;text-transform:uppercase;white-space:nowrap}
+.ls-val{font-size:13px;font-weight:500;margin-left:4px;white-space:nowrap}
+.ls-val.accent{color:var(--accent)}.ls-val.green{color:var(--green)}.ls-val.amber{color:var(--amber)}.ls-val.purple{color:var(--purple)}
+.ls-val.changed{color:var(--amber)!important}
+.lvl-toggle{
+  padding:3px 10px;border-radius:4px;border:1px solid var(--border2);
+  background:var(--surface2);color:var(--muted);font-family:var(--mono);
+  font-size:11px;cursor:pointer;transition:all 0.15s;font-weight:500;
+}
+.lvl-toggle.on{border-color:var(--accent);color:var(--accent);background:rgba(79,142,247,0.1);}
+.lvl-toggle:hover{border-color:rgba(255,255,255,0.25);}
+mark{background:rgba(245,158,66,0.2);color:var(--amber);border-radius:2px;padding:0 1px}
+.empty-state{text-align:center;padding:48px 0;color:var(--muted);font-size:13px}
+.bc-path{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.bc-item{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:4px;background:var(--surface2);border:1px solid var(--border);font-size:10px;white-space:nowrap}
+.bc-arrow{color:var(--muted2);font-size:9px}
+.ver-item{padding:10px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.1s}
+.ver-item:hover{background:var(--surface2)}
+.ver-item.active{background:rgba(79,142,247,0.08);border-left:3px solid var(--accent)}
+.ver-time{font-size:11px;color:var(--text);font-weight:500}
+.ver-note{font-size:10px;color:var(--accent2);margin-top:2px}
+.ver-meta{font-size:9px;color:var(--muted2);margin-top:3px;display:flex;gap:8px;align-items:center}
+.ver-actions{display:flex;gap:4px;margin-top:6px}
+.ver-actions button{padding:2px 8px;font-size:10px;border-radius:3px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);cursor:pointer;font-family:var(--mono)}
+.ver-actions button:hover{background:var(--surface3)}
+.ver-actions .restore{color:var(--green);border-color:rgba(52,211,153,0.3)}
+.ver-actions .del{color:var(--red);border-color:rgba(248,113,113,0.3)}
+.ver-empty{text-align:center;padding:40px 16px;color:var(--muted);font-size:12px}
+.ver-toast{position:fixed;bottom:20px;right:20px;background:var(--green);color:#fff;padding:8px 16px;border-radius:6px;font-size:12px;font-family:var(--mono);z-index:300;opacity:0;transition:opacity 0.3s}
+.cmp-table{width:100%;border-collapse:collapse}
+.cmp-table th{text-align:left;padding:8px 16px;font-size:10px;color:var(--muted);font-weight:500;letter-spacing:0.05em;text-transform:uppercase;border-bottom:1px solid var(--border2);position:sticky;top:0;background:var(--surface)}
+.cmp-table td{padding:6px 16px;font-size:11px;border-bottom:1px solid var(--border)}
+.cmp-table tr:hover td{background:var(--surface2)}
+.cmp-path{color:var(--muted);font-size:10px}
+.cmp-old{color:var(--red)}
+.cmp-new{color:var(--green)}
+.cmp-arrow{color:var(--muted2);margin:0 4px}
+.cmp-none{text-align:center;padding:40px;color:var(--muted);font-size:12px}
+.ver-name-wrap{display:flex;align-items:center;gap:4px}
+.ver-name-edit{background:transparent;border:none;border-bottom:1px dashed var(--border2);color:var(--accent2);font-size:10px;font-family:var(--mono);padding:1px 2px;width:100%;outline:none}
+.ver-name-edit:focus{border-bottom-color:var(--accent)}
+
+/* ---- LIGHT THEME ---- */
+body.light{
+  --bg:#f5f6f9;--surface:#ffffff;--surface2:#eef1f6;--surface3:#e2e7f0;
+  --border:rgba(15,20,35,0.09);--border2:rgba(15,20,35,0.16);
+  --text:#1a1e29;--muted:#5b6472;--muted2:#98a0ae;
+  --accent:#2f6ee0;--accent2:#0e93bd;
+}
+body.light .btn:hover{border-color:rgba(0,0,0,0.22)}
+body.light .lvl-toggle:hover{border-color:rgba(0,0,0,0.25)}
+
+/* ---- SELECTION + LOCK ---- */
+.sel-col{width:30px;text-align:center!important;padding:5px 4px 5px 12px!important}
+.row-check{cursor:pointer;width:13px;height:13px;accent-color:var(--accent);vertical-align:middle}
+.lock-btn{background:none;border:none;cursor:pointer;color:var(--muted2);padding:0 2px 0 6px;font-size:11px;line-height:1;opacity:0.3;transition:opacity .15s;vertical-align:middle}
+.edit-table tbody tr:hover .lock-btn{opacity:0.6}
+.lock-btn.locked{opacity:1;color:var(--amber)}
+.edit-table tbody tr.locked-row .w-input{opacity:0.5}
+.edit-table tbody tr.sel-row{background:rgba(79,142,247,0.10)!important}
+.w-input:disabled{cursor:not-allowed}
+
+/* ---- BATCH BAR ---- */
+#batchBar{display:none;padding:8px 24px;background:rgba(79,142,247,0.09);border-bottom:1px solid rgba(79,142,247,0.28);gap:8px;align-items:center;flex-wrap:wrap}
+#batchBar.show{display:flex}
+.batch-count{font-size:11px;color:var(--accent);font-weight:600;white-space:nowrap}
+#batchBar select,#batchBar input{padding:5px 8px;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--mono);font-size:12px}
+#batchBar select:focus,#batchBar input:focus{outline:none;border-color:var(--accent)}
+#batchBar input.val{width:110px;text-align:right}
+.batch-hint{font-size:10px;color:var(--muted);margin-left:auto;white-space:nowrap;text-align:right}
+
+/* 編輯頁：即時數值＋工具列固定在導覽列下方，捲動表格時不消失 */
+.editor-sticky{position:sticky;top:52px;z-index:120;background:var(--bg)}
+
+/* ---- MODAL / SOLVER ---- */
+.modal-mask{position:fixed;inset:0;background:rgba(10,12,20,0.85);z-index:220;display:none;align-items:center;justify-content:center}
+.modal-mask.show{display:flex}
+.modal-card{background:var(--surface);border:1px solid var(--border2);border-radius:12px;width:90%;max-width:520px;max-height:84vh;display:flex;flex-direction:column}
+.modal-card.wide{max-width:780px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border)}
+.modal-head span{font-size:13px;font-weight:600;color:var(--text)}
+.modal-body{padding:18px 20px;overflow-y:auto}
+.solver-row{display:flex;gap:10px;align-items:center;margin-bottom:12px;font-size:12px;flex-wrap:wrap}
+.solver-row label{color:var(--muted);min-width:96px}
+.solver-row input,.solver-row select{padding:6px 9px;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--mono);font-size:12px}
+.solver-row input:focus,.solver-row select:focus{outline:none;border-color:var(--accent)}
+.solver-result{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-size:12px;line-height:1.9;margin-top:6px}
+.solver-result .k{color:var(--accent);font-weight:600}
+.solver-result .good{color:var(--green)}
+.solver-result .bad{color:var(--red)}
+.modal-foot{padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.cmp-kpi-grid{display:grid;grid-template-columns:1fr auto auto auto;gap:3px 16px;font-size:12px;margin-bottom:16px;align-items:center}
+.cmp-kpi-grid .h{font-size:9px;color:var(--muted2);text-transform:uppercase;letter-spacing:0.05em;padding-bottom:5px;border-bottom:1px solid var(--border2)}
+.cmp-kpi-grid .h.r{text-align:right}
+.cmp-kpi-grid .lbl{color:var(--muted)}
+.cmp-kpi-grid .v{text-align:right;font-family:var(--mono)}
+
+/* ---- SORTABLE TH ---- */
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--text)}
+.sort-arrow{font-size:8px;margin-left:3px;opacity:0.85;color:var(--accent)}
+</style>
+</head>
+<body>
+
+<!-- Drop Overlay -->
+<div id="dropOverlay">
+  <div class="drop-box" id="dropBox">
+    <div class="drop-title">牌庫權重編輯器</div>
+    <div class="drop-sub">拖曳 CSV 檔案到這裡，或點擊選擇<br><br><span style="font-size:10px;opacity:0.45">格式：L1, L2, L3, L4, Count, Avg, Weight</span></div>
+  </div>
+  <input type="file" id="fileInput" accept=".csv" style="display:none">
+</div>
+
+<!-- NAV -->
+<nav class="nav" id="appNav" style="display:none">
+  <div class="nav-logo">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <rect x="1" y="1" width="6" height="6" rx="1" fill="var(--accent)" opacity="0.9"/>
+      <rect x="9" y="1" width="6" height="6" rx="1" fill="var(--accent2)" opacity="0.7"/>
+      <rect x="1" y="9" width="6" height="6" rx="1" fill="var(--green)" opacity="0.7"/>
+      <rect x="9" y="9" width="6" height="6" rx="1" fill="var(--amber)" opacity="0.7"/>
+    </svg>
+    Weight Editor
+    <span class="nav-badge">DECK</span>
+  </div>
+  <button class="tab active" onclick="switchTab('stats')">數值報表</button>
+  <button class="tab" onclick="switchTab('editor')">權重編輯</button>
+  <div class="nav-right">
+    <div id="groupSwitchWrap" style="display:none;align-items:center;gap:6px;background:var(--surface2);border:1px solid rgba(56,189,248,0.35);border-radius:6px;padding:4px 10px">
+      <span style="font-size:10px;color:var(--muted);white-space:nowrap">分組</span>
+      <select id="groupSwitchSel" onchange="onGroupSwitch()" style="background:transparent;border:none;color:var(--accent2);font-family:var(--mono);font-size:12px;outline:none;cursor:pointer"></select>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:4px 10px">
+      <span style="font-size:10px;color:var(--muted);white-space:nowrap">Max Win</span>
+      <input type="number" id="maxWinInput" value="" min="1" placeholder="不限"
+        style="width:90px;background:transparent;border:none;color:var(--amber);font-family:var(--mono);font-size:12px;font-weight:500;text-align:right;outline:none"
+        oninput="onMaxWinChange()" onchange="onMaxWinChange()">
+      <span style="font-size:10px;color:var(--muted)">x</span>
+    </div>
+    <span class="changes-pill" id="changesPill">0 項已修改</span>
+    <button class="btn" onclick="undoLast()" id="undoBtn" style="display:none" title="上一步 (Ctrl+Z)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>上一步
+    </button>
+    <button class="btn" onclick="redoLast()" id="redoBtn" style="display:none" title="下一步 (Ctrl+Y)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/></svg>下一步
+    </button>
+    <button class="btn warn" onclick="resetAll()" id="resetBtn" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>全部還原
+    </button>
+    <button class="btn accent" onclick="exportCSV()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>匯出 CSV
+    </button>
+    <button class="btn" onclick="quickSave()" title="暫存版本 (Ctrl+S)" style="color:var(--green);border-color:rgba(52,211,153,0.3)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>暫存
+    </button>
+    <button class="btn" onclick="openSolver()" title="目標 RTP 反算" style="color:var(--accent2);border-color:rgba(56,189,248,0.35)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>目標RTP
+    </button>
+    <button class="btn" onclick="toggleVersionPanel()" id="versionBtn" title="版本記錄">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>版本
+    </button>
+    <button class="btn" onclick="document.getElementById('compareFileInput').click()" title="載入另一個 CSV 並比較">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v18M16 3v18"/><path d="M3 8h5M16 8h5M3 16h5M16 16h5"/></svg>比較檔案
+    </button>
+    <input type="file" id="compareFileInput" accept=".csv" style="display:none">
+    <button class="btn" onclick="toggleTheme()" id="themeBtn" title="切換深/淺色">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>主題
+    </button>
+    <button class="btn" onclick="reopen()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>換檔
+    </button>
+  </div>
+</nav>
+
+<!-- COMPARE MODAL -->
+<div id="compareModal" style="display:none;position:fixed;inset:0;background:rgba(10,12,20,0.85);z-index:200;display:none;align-items:center;justify-content:center" onclick="if(event.target===this)closeCompare()">
+  <div style="background:var(--surface);border:1px solid var(--border2);border-radius:12px;width:90%;max-width:700px;max-height:80vh;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border)">
+      <span id="compareTitle" style="font-size:13px;font-weight:600;color:var(--text)">版本比較</span>
+      <button class="btn" onclick="closeCompare()" style="padding:3px 8px;font-size:11px">✕</button>
+    </div>
+    <div id="compareBody" style="flex:1;overflow-y:auto;padding:0"></div>
+  </div>
+</div>
+
+<!-- VERSION PANEL -->
+<div id="versionPanel" style="display:none;position:fixed;right:0;top:52px;bottom:0;width:340px;background:var(--surface);border-left:1px solid var(--border2);z-index:150;display:none;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border)">
+    <span style="font-size:13px;font-weight:600;color:var(--text)">版本記錄</span>
+    <div style="display:flex;gap:6px;align-items:center">
+      <span id="versionCount" style="font-size:10px;color:var(--muted)"></span>
+      <button class="btn" onclick="toggleVersionPanel()" style="padding:3px 8px;font-size:11px">✕</button>
+    </div>
+  </div>
+  <div style="padding:10px 16px;border-bottom:1px solid var(--border)">
+    <div style="display:flex;gap:6px">
+      <input type="text" id="saveNoteInput" placeholder="備註（選填）" style="flex:1;padding:6px 10px;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:var(--mono);font-size:11px">
+      <button class="btn" onclick="quickSave()" style="color:var(--green);border-color:rgba(52,211,153,0.3);padding:6px 12px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:11px;height:11px"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>存檔
+      </button>
+    </div>
+  </div>
+  <div id="versionList" style="flex:1;overflow-y:auto;padding:8px 0"></div>
+  <div style="padding:10px 16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+    <span style="font-size:9px;color:var(--muted2)" id="verStorageInfo">存於瀏覽器 localStorage</span>
+    <button class="btn" onclick="clearAllVersions()" style="font-size:10px;color:var(--red);border-color:rgba(248,113,113,0.3);padding:3px 10px">清空全部</button>
+  </div>
+</div>
+
+<!-- STATS PAGE -->
+<div class="page active" id="pageStats">
+  <div class="stats-page" id="statsContent" style="display:none">
+    <!-- 計算模式：一般 / 額外加注 -->
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;font-size:12px">
+      <span style="color:var(--muted)">計算模式：</span>
+      <select id="betModeSel" class="filter" onchange="onBetModeChange(true)">
+        <option value="normal">一般</option>
+        <option value="extra">額外加注 (Extra Bet)</option>
+        <option value="buy">購買免費遊戲 (Buy Bonus)</option>
+      </select>
+      <span id="betMulWrap" style="display:none;align-items:center;gap:6px">
+        <span style="color:var(--muted)" id="betMulLabel">加注倍率 ×</span>
+        <input type="number" id="betMulInput" value="1.5" min="0.01" step="0.1" class="filter" style="width:90px;text-align:right" oninput="onBetModeChange()">
+        <span style="color:var(--muted2);font-size:11px" id="betMulHint">原 BET　→　RTP 除以此值</span>
+      </span>
+    </div>
+    <!-- KPI cards -->
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">整體 RTP</div><div class="kpi-val accent" id="kRTP">—</div><div class="kpi-sub">MG + FG 合計</div></div>
+      <div class="kpi"><div class="kpi-label">MG RTP</div><div class="kpi-val" id="kMGRTP">—</div><div class="kpi-sub">主遊戲貢獻</div></div>
+      <div class="kpi"><div class="kpi-label">FG RTP</div><div class="kpi-val purple" id="kFGRTP">—</div><div class="kpi-sub">Free Game 貢獻</div></div>
+      <div class="kpi"><div class="kpi-label">Hit% (MG Win)</div><div class="kpi-val green" id="kHitMG">—</div><div class="kpi-sub">MG 中獎率</div></div>
+      <div class="kpi"><div class="kpi-label">Hit% (含 FG)</div><div class="kpi-val green" id="kHitFG">—</div><div class="kpi-sub">含 FG 觸發</div></div>
+      <div class="kpi"><div class="kpi-label">Cycle</div><div class="kpi-val amber" id="kCycle">—</div><div class="kpi-sub">平均觸發間隔</div></div>
+      <div class="kpi"><div class="kpi-label">FG 均倍</div><div class="kpi-val amber" id="kAvgBei">—</div><div class="kpi-sub">FG 平均派彩倍率</div></div>
+      <div class="kpi"><div class="kpi-label">總 Weight</div><div class="kpi-val" id="kTotalW">—</div><div class="kpi-sub">MG 牌庫總量</div></div>
+    </div>
+
+    <!-- FG Breakdown -->
+    <div class="sub-grid">
+      <div>
+        <div class="section-title">FG 觸發分布 (SC4 / SC5 / SC6)</div>
+        <table class="dist-table">
+          <thead><tr><th>類型</th><th>觸發機率</th><th>平均派彩</th><th>RTP 貢獻</th></tr></thead>
+          <tbody id="fgBreakdown"></tbody>
+        </table>
+      </div>
+      <div>
+        <div class="section-title">MG 整體摘要</div>
+        <table class="dist-table">
+          <thead><tr><th>指標</th><th>數值</th></tr></thead>
+          <tbody id="mgSummary"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SC Win Detail -->
+    <div class="section-title" style="margin-top:20px">SC 贏分明細（已計入 MG RTP）</div>
+    <table class="dist-table">
+      <thead><tr><th>SC 類型</th><th>觸發率</th><th>子節點加權均倍</th><th>RTP 貢獻</th></tr></thead>
+      <tbody id="scWinDetail"></tbody>
+    </table>
+
+    <!-- Max Win 頻率 -->
+    <div class="section-title" style="margin-top:24px">Max Win 觸發頻率<span id="mwNote" style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted2);margin-left:8px"></span></div>
+    <table class="dist-table">
+      <thead>
+        <tr>
+          <th>來源</th>
+          <th>FG 內 Max Win 機率</th>
+          <th>FG 內頻率 (1/p)</th>
+          <th>每 spin 機率</th>
+          <th>每 spin 頻率 (1/p)</th>
+        </tr>
+      </thead>
+      <tbody id="mwDetail"></tbody>
+    </table>
+
+    <!-- MG Distribution -->
+    <div class="section-title" style="margin-top:24px">MG 倍率分布</div>
+    <table class="dist-table">
+      <thead>
+        <tr>
+          <th class="sortable" onclick="setMgSort('name')">倍率區間<span class="sort-arrow" id="mgSortname"></span></th>
+          <th class="sortable" onclick="setMgSort('w')">Weight<span class="sort-arrow" id="mgSortw"></span></th>
+          <th class="sortable" onclick="setMgSort('h')">Hit%<span class="sort-arrow" id="mgSorth"></span></th>
+          <th class="sortable" onclick="setMgSort('rtp')">RTP%<span class="sort-arrow" id="mgSortrtp"></span></th>
+          <th class="sortable" onclick="setMgSort('freq')">Freq (1/p)<span class="sort-arrow" id="mgSortfreq"></span></th>
+          <th style="width:160px">Hit 分布</th>
+        </tr>
+      </thead>
+      <tbody id="mgDist"></tbody>
+    </table>
+
+    <div class="note-box">
+      <strong>公式說明：</strong>
+      MG RTP = 一般區間 RTP + SC 贏分 RTP ｜
+      SC 贏分 RTP = P(SC觸發) × 子節點加權均倍 ｜
+      FG RTP = P(SC4/SC5/SC6觸發) × FG平均派彩 ｜
+      Hit%(含FG) = MG非0X命中率 + SC非0X命中率 + FG觸發率 ｜
+      Cycle = 1 / FG觸發率
+      <br>數值與模擬結果可能因 Avg 欄位四捨五入而有小幅差異。
+    </div>
+  </div>
+  <div id="statsEmpty" style="display:flex;align-items:center;justify-content:center;height:60vh;color:var(--muted);font-size:13px">
+    請先匯入 CSV 檔案
+  </div>
+</div>
+
+<!-- EDITOR PAGE -->
+<div class="page" id="pageEditor">
+  <!-- 即時數值列（固定在導覽列下方） -->
+  <div class="editor-sticky">
+  <div id="allZeroWarning" style="display:none;padding:8px 24px;background:rgba(248,113,113,0.1);border-bottom:1px solid rgba(248,113,113,0.3);font-size:11px;color:var(--red);display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;flex-shrink:0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span id="allZeroMsg"></span>
+  </div>
+  <div id="editorLiveStats" style="display:none;padding:8px 24px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <span style="font-size:10px;color:var(--muted);letter-spacing:0.05em;text-transform:uppercase;white-space:nowrap">即時數值</span>
+    <div class="live-stat"><span class="ls-label">整體 RTP</span><span class="ls-val accent" id="edRTP">—</span></div>
+    <div class="live-stat"><span class="ls-label">MG RTP</span><span class="ls-val" id="edMGRTP">—</span></div>
+    <div class="live-stat"><span class="ls-label">FG RTP</span><span class="ls-val purple" id="edFGRTP">—</span></div>
+    <div class="live-stat"><span class="ls-label">Hit% MG</span><span class="ls-val green" id="edHitMG">—</span></div>
+    <div class="live-stat"><span class="ls-label">Hit% 含FG</span><span class="ls-val green" id="edHitFG">—</span></div>
+    <div class="live-stat"><span class="ls-label">Cycle</span><span class="ls-val amber" id="edCycle">—</span></div>
+    <div class="live-stat"><span class="ls-label">FG均倍</span><span class="ls-val amber" id="edAvgBei">—</span></div>
+    <label style="display:flex;align-items:center;gap:5px;margin-left:auto;font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap">
+      <input type="checkbox" id="deltaToggle" checked onchange="toggleDelta(this.checked)" style="accent-color:var(--accent);cursor:pointer">顯示變化量 Δ
+    </label>
+  </div>
+  <div class="editor-toolbar" id="editorToolbar">
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" id="searchBox" placeholder="搜尋名稱...">
+    </div>
+    <select class="filter" id="l1Filter" title="分支篩選：選任一層的值，顯示該節點與其整支子樹"><option value="">全部顯示</option></select>
+    <select class="filter" id="showFilter">
+      <option value="all">全部顯示</option>
+      <option value="changed">只看已修改</option>
+    </select>
+    <div style="display:flex;gap:5px;align-items:center;margin-left:4px">
+      <span style="font-size:10px;color:var(--muted);white-space:nowrap">顯示層級：</span>
+      <div id="lvlBtnWrap" style="display:flex;gap:4px">
+        <button class="lvl-toggle on" id="lvlBtn0" onclick="toggleLevel(0)">L1</button>
+        <button class="lvl-toggle on" id="lvlBtn1" onclick="toggleLevel(1)">L2</button>
+        <button class="lvl-toggle on" id="lvlBtn2" onclick="toggleLevel(2)">L3</button>
+        <button class="lvl-toggle on" id="lvlBtn3" onclick="toggleLevel(3)">L4</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:5px;align-items:center;margin-left:8px;padding-left:8px;border-left:1px solid var(--border2)">
+      <span style="font-size:10px;color:var(--muted);white-space:nowrap">區段：</span>
+      <div id="secBtnWrap" style="display:flex;gap:4px">
+        <button class="lvl-toggle on" id="secBtnFG" onclick="toggleSection('FG')">FG</button>
+        <button class="lvl-toggle on" id="secBtnMG" onclick="toggleSection('MG')">MG</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:5px;align-items:center;margin-left:8px;padding-left:8px;border-left:1px solid var(--border2)">
+      <span style="font-size:10px;color:var(--muted);white-space:nowrap">局數：</span>
+      <input type="number" id="spinCountInput" value="100" min="1" step="1" class="filter" style="width:70px;text-align:right" oninput="onSpinCountChange()" onchange="onSpinCountChange()">
+    </div>
+    <button class="btn" onclick="weightsFromCount()" title="把 Weight 設為各自的 Count（資料筆數）。有勾選只動勾選行，否則全部；鎖定行跳過" style="margin-left:8px;color:var(--accent2);border-color:rgba(56,189,248,0.35)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>依筆數設權重
+    </button>
+  </div>
+  <!-- 批次調權列 -->
+  <div id="batchBar">
+    <span class="batch-count" id="batchCount">已選 0 行</span>
+    <select id="batchOp">
+      <option value="mul">× 乘以</option>
+      <option value="add">+ 加上</option>
+      <option value="set">= 設為</option>
+      <option value="redist">依比例調整總和為</option>
+    </select>
+    <input type="number" class="val" id="batchVal" placeholder="數值" step="any">
+    <button class="btn accent" onclick="applyBatch()" style="padding:5px 12px">套用</button>
+    <button class="btn" onclick="selectAllVisible()" style="padding:5px 10px">全選可見</button>
+    <button class="btn" onclick="clearSelection()" style="padding:5px 10px">取消選取</button>
+    <span class="batch-hint" id="batchHint">鎖定的行不會被更動</span>
+  </div>
+  </div><!-- /editor-sticky -->
+  <div id="breadcrumbBar" style="visibility:hidden;position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--border);padding:6px 24px;font-size:11px;color:var(--muted)">
+    <span id="breadcrumbContent"></span>
+  </div>
+  <div class="table-wrap" id="tableWrapEl" data-editor="1">
+    <table class="edit-table">
+      <thead>
+        <tr>
+          <th class="sel-col"><input type="checkbox" class="row-check" id="selAllCheck" onclick="toggleSelectAll(this)" title="全選/取消可見行"></th>
+          <th style="width:280px">名稱 / 路徑</th>
+          <th style="text-align:right">Count</th>
+          <th style="text-align:right">Avg</th>
+          <th style="text-align:right">Weight (可編輯)</th>
+          <th style="text-align:right;width:80px">占比</th>
+          <th style="text-align:right;width:80px">整體占比</th>
+          <th style="text-align:right;width:90px">整體頻率</th>
+          <th style="text-align:right;width:110px" id="spinProbTh">100局內機率</th>
+          <th style="text-align:right;width:80px">RTP占比</th>
+        </tr>
+      </thead>
+      <tbody id="editBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- SOLVER MODAL -->
+<div class="modal-mask" id="solverModal" onclick="if(event.target===this)closeSolver()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <span>目標 RTP 反算</span>
+      <button class="btn" onclick="closeSolver()" style="padding:3px 8px;font-size:11px">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:14px">
+        對「勾選的行」整體乘上一個倍率 <span style="color:var(--accent)">k</span>，自動求出讓整體 RTP 命中目標的 k 值。<br>
+        鎖定的行不會被縮放。未勾選任何行時，預設縮放全部 <b>SC 觸發權重</b>。
+      </div>
+      <div class="solver-row">
+        <label>調整對象</label>
+        <select id="solverScopeSel" onchange="refreshSolverScope()">
+          <option value="selected">勾選的行</option>
+          <option value="zerox">0X 空手權重</option>
+          <option value="mgnormal">整個 MG 一般區間（不含 0X / SC）</option>
+          <option value="sc">SC 觸發權重</option>
+        </select>
+        <span id="solverScope" style="color:var(--muted)">—</span>
+      </div>
+      <div class="solver-row">
+        <label>目標整體 RTP</label>
+        <input type="number" id="solverTarget" step="any" placeholder="例如 96" style="width:120px"> <span style="color:var(--muted)">%</span>
+      </div>
+      <div class="solver-row">
+        <label>目前整體 RTP</label>
+        <span id="solverCurrent" style="color:var(--accent)">—</span>
+      </div>
+      <button class="btn accent" onclick="runSolver()" style="margin-top:4px">計算</button>
+      <div class="solver-result" id="solverResult" style="display:none"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeSolver()">取消</button>
+      <button class="btn accent" id="solverApplyBtn" onclick="applySolver()" style="display:none">套用調整</button>
+    </div>
+  </div>
+</div>
+
+<!-- GROUP PICKER MODAL -->
+<div class="modal-mask" id="groupModal" style="z-index:1100">
+  <div class="modal-card" style="max-width:460px">
+    <div class="modal-head">
+      <span>選擇資料分組</span>
+      <button class="btn" onclick="cancelGroupPick()" style="padding:3px 8px;font-size:11px">✕</button>
+    </div>
+    <div class="modal-body" id="groupPickerBody"></div>
+  </div>
+</div>
+
+<!-- EXPORT NAME MODAL -->
+<div class="modal-mask" id="exportModal" style="z-index:1100" onclick="if(event.target===this)closeExportModal()">
+  <div class="modal-card" style="max-width:440px">
+    <div class="modal-head">
+      <span>匯出 CSV</span>
+      <button class="btn" onclick="closeExportModal()" style="padding:3px 8px;font-size:11px">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">檔案名稱</div>
+      <input type="text" id="exportNameInput" class="filter" style="width:100%"
+        onkeydown="if(event.key==='Enter')confirmExport();if(event.key==='Escape')closeExportModal()">
+      <div style="font-size:10px;color:var(--muted2);margin-top:6px">沒打 .csv 會自動補上</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeExportModal()">取消</button>
+      <button class="btn accent" onclick="confirmExport()">下載</button>
+    </div>
+  </div>
+</div>
+
+<!-- FILE COMPARE MODAL -->
+<div class="modal-mask" id="fileCompareModal" onclick="if(event.target===this)closeFileCompare()">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <span id="fileCompareTitle">檔案比較</span>
+      <button class="btn" onclick="closeFileCompare()" style="padding:3px 8px;font-size:11px">✕</button>
+    </div>
+    <div class="modal-body" id="fileCompareBody"></div>
+  </div>
+</div>
+
+<script>
+let rows=[], origWeights=[], changed=new Set(), currentTab='stats';
+let visibleLevels=new Set([0,1,2,3]);
+let visibleSections=new Set(['FG','MG']);
+let maxWin=Infinity;
+let levelCols=[]; // dynamic: ['L1','L2','L3','L4',...] detected from CSV
+let COLS=['L1','L2','L3','L4','Count','Avg','Weight'];
+let undoStack=[]; // [{changes:[{idx, oldVal}]}] — 每筆是一組（批次視為一組）
+let redoStack=[];
+let selected=new Set();   // 選取的 row idx（用於批次/反算）
+let locked=new Set();     // 鎖定的 row idx（批次/反算會跳過）
+let mgSort={key:null,dir:-1}; // MG 倍率分布排序狀態
+let pendingFocusIdx=null; // renderEditor 後要 focus 的 row idx
+let solverResultCache=null;
+let showDelta=true;  // 即時數值列是否顯示 ▲▼Δ 變化量
+let spinCount=100;   // 「N局內機率」欄用的局數
+let betMul=1;        // Extra Bet 加注倍率（RTP 除以此值）；1 = 一般模式
+let lastExportName=''; // 記住上次匯出的檔名
+
+function capAvg(v){ return maxWin<Infinity?Math.min(v,maxWin):v; }
+function is0X(v){ return v==='0X'||v==='0'||v==='0x'; }
+
+function onMaxWinChange(){
+  const val=parseFloat(document.getElementById('maxWinInput').value);
+  maxWin=(!isNaN(val)&&val>0)?val:Infinity;
+  if(rows.length){ renderEditor(); renderStats(); }
+}
+
+// 功能1：切換即時數值列的 Δ 變化量顯示
+function toggleDelta(on){ showDelta=on; if(rows.length) updateEditorLiveStats(); }
+
+// 「N局內機率」的局數變更
+function onSpinCountChange(){
+  const val=parseInt(document.getElementById('spinCountInput').value);
+  spinCount=(!isNaN(val)&&val>0)?val:100;
+  if(rows.length) renderEditor();
+}
+
+// 功能3：一般 / 額外加注 / 購買免費遊戲 模式切換
+// extra 與 buy 底層是同一個除法（RTP ÷ 投注倍數），只差預設倍率與標籤
+// modeSwitched=true（由下拉觸發）才帶入該模式的預設倍率，避免蓋掉使用者手動輸入
+function onBetModeChange(modeSwitched){
+  const mode=document.getElementById('betModeSel').value;
+  const wrap=document.getElementById('betMulWrap');
+  const inp=document.getElementById('betMulInput');
+  const lbl=document.getElementById('betMulLabel');
+  const hint=document.getElementById('betMulHint');
+  if(mode==='normal'){
+    if(wrap) wrap.style.display='none';
+    betMul=1;
+  } else {
+    if(wrap) wrap.style.display='inline-flex';
+    if(modeSwitched&&inp){
+      inp.value = mode==='buy' ? '200' : '1.5';
+      inp.step  = mode==='buy' ? '10'  : '0.1';
+    }
+    if(lbl)  lbl.textContent  = mode==='buy' ? '買入倍數 ×' : '加注倍率 ×';
+    if(hint) hint.textContent = mode==='buy' ? '原 BET　→　RTP 除以買入成本' : '原 BET　→　RTP 除以此值';
+    const m=parseFloat(inp?inp.value:'');
+    betMul=(!isNaN(m)&&m>0)?m:1;
+  }
+  if(rows.length){ renderStats(); renderEditor(); }
+}
+
+// 從 CSV header 偵測有幾層 L 欄位
+function detectLevelCols(headerKeys){
+  const lCols=[];
+  let i=1;
+  while(headerKeys.includes('L'+i)){ lCols.push('L'+i); i++; }
+  return lCols.length>0?lCols:['L1','L2','L3','L4'];
+}
+
+function getLevel(r){
+  for(let i=levelCols.length-1;i>=0;i--){
+    if(r[levelCols[i]]&&r[levelCols[i]].trim()) return i;
+  }
+  return 0;
+}
+
+function getLevelVal(r){ return r[levelCols[getLevel(r)]]||''; }
+
+function getAllLevelVals(r){ return levelCols.map(c=>r[c]||''); }
+
+/* -------- FILE -------- */
+function parseCSV(text){
+  const lines=text.split(/\r?\n/).filter(l=>l.trim());
+  const hdr=lines[0].split(',').map(h=>h.trim());
+  const data=[];
+  for(let i=1;i<lines.length;i++){
+    const parts=lines[i].split(',');
+    if(parts.length<hdr.length) continue;
+    const obj={};
+    hdr.forEach((h,j)=>obj[h]=(parts[j]||'').trim());
+    data.push(obj);
+  }
+  return data;
+}
+
+function fv(x){const n=parseFloat(x);return isNaN(n)?0:n;}
+
+function loadData(text, preRows){
+  rows = preRows ? preRows : parseCSV(text);
+  origWeights=rows.map(r=>r.Weight);
+  changed.clear();
+  selected.clear();
+  locked.clear();
+  undoStack=[];
+  redoStack=[];
+  // 每次載入重置為一般模式（分組選 extra 時會於稍後自動開啟）
+  betMul=1;
+  const _bm=document.getElementById('betModeSel'); if(_bm) _bm.value='normal';
+  const _bw=document.getElementById('betMulWrap'); if(_bw) _bw.style.display='none';
+
+  // 偵測層數
+  const headerKeys=Object.keys(rows[0]||{});
+  levelCols=detectLevelCols(headerKeys);
+  COLS=[...levelCols,'Count','Avg','Weight'];
+  const maxLv=levelCols.length;
+
+  // 重建層級按鈕
+  visibleLevels=new Set(Array.from({length:maxLv},(_,i)=>i));
+  const lvlWrap=document.getElementById('lvlBtnWrap');
+  lvlWrap.innerHTML='';
+  levelCols.forEach((col,i)=>{
+    const btn=document.createElement('button');
+    btn.className='lvl-toggle on';
+    btn.id='lvlBtn'+i;
+    btn.textContent=col;
+    btn.title=col;
+    btn.onclick=()=>toggleLevel(i);
+    lvlWrap.appendChild(btn);
+  });
+
+  document.getElementById('dropOverlay').style.display='none';
+  document.getElementById('appNav').style.display='flex';
+  document.getElementById('statsEmpty').style.display='none';
+  document.getElementById('statsContent').style.display='block';
+
+  // 偵測 FG/MG 區段並重建按鈕
+  const sections=[...new Set(rows.map(r=>r[levelCols[0]]).filter(Boolean))];
+  visibleSections=new Set(sections);
+  const secWrap=document.getElementById('secBtnWrap');
+  if(secWrap){
+    secWrap.innerHTML='';
+    sections.forEach(s=>{
+      const btn=document.createElement('button');
+      btn.className='lvl-toggle on';btn.id='secBtn'+s;
+      btn.textContent=s;btn.onclick=()=>toggleSection(s);
+      secWrap.appendChild(btn);
+    });
+  }
+
+  // 分支篩選下拉（每一層的值）
+  populateBranchFilter();
+
+  renderStats();
+  renderEditor();
+}
+
+/* -------- FG AVG PER SC -------- */
+// 支援任意 FG 結構（SC 可能在 L2、L3 或更深）
+// 找出每個 SC 在 FG section 的所有出現位置，用路徑機率加權計算 avg
+function computeFgAvgMap(fgSection,calcAvg,fgSCNames){
+  if(!fgSCNames.length||!fgSection.length) return {};
+
+  // 建立 FG section 的 parent chain 和 sibling pool
+  const parentOf={};
+  const stk=new Array(levelCols.length).fill(-1);
+  fgSection.forEach((r,i)=>{
+    const lv=getLevel(r);
+    stk[lv]=i;
+    for(let d=lv+1;d<levelCols.length;d++) stk[d]=-1;
+    if(lv>0&&stk[lv-1]>=0) parentOf[i]=stk[lv-1];
+  });
+
+  const sibPool={};
+  fgSection.forEach((r,i)=>{
+    const pk=parentOf[i]!==undefined?`p${parentOf[i]}`:'root';
+    sibPool[pk]=(sibPool[pk]||0)+fv(r.Weight);
+  });
+
+  // 計算每個 FG row 的到達機率（從 FG root 到該 node 的路徑機率）
+  const reachProb=new Array(fgSection.length).fill(0);
+  fgSection.forEach((r,i)=>{
+    const lv=getLevel(r);
+    if(lv===0){ reachProb[i]=1; return; }
+    const pk=parentOf[i]!==undefined?`p${parentOf[i]}`:'root';
+    const pool=sibPool[pk]||0;
+    const myRatio=pool>0?fv(r.Weight)/pool:0;
+    const parentReach=parentOf[i]!==undefined?reachProb[parentOf[i]]:1;
+    reachProb[i]=parentReach*myRatio;
+  });
+
+  // 對每個 SC name，找出 FG 中所有匹配的 node，用到達機率加權 calcAvg
+  const fgAvgMap={};
+  fgSCNames.forEach(scName=>{
+    let totalW=0, wAvg=0;
+    fgSection.forEach((r,i)=>{
+      if(getLevelVal(r)===scName){
+        const reach=reachProb[i];
+        const avg=calcAvg[i]!==undefined?calcAvg[i]:capAvg(fv(r.Avg));
+        totalW+=reach;
+        wAvg+=reach*avg;
+      }
+    });
+    fgAvgMap[scName]=totalW>0?wAvg/totalW:0;
+  });
+
+  return fgAvgMap;
+}
+
+/* -------- MAX WIN 機率 -------- */
+// 每個 SC 的 FG 子樹中，Avg >= maxWin 的葉節點條件機率 = P(打到 Max Win | 進入該 FG)
+function computeMaxWinMap(fgSection,fgSCNames){
+  if(!isFinite(maxWin)||!fgSCNames.length||!fgSection.length) return {};
+  const n=fgSection.length;
+  const parentOf={}; const stk=new Array(levelCols.length).fill(-1);
+  const hasChild=new Array(n).fill(false);
+  fgSection.forEach((r,i)=>{
+    const lv=getLevel(r); stk[lv]=i;
+    for(let d=lv+1;d<levelCols.length;d++) stk[d]=-1;
+    if(lv>0&&stk[lv-1]>=0){ parentOf[i]=stk[lv-1]; hasChild[stk[lv-1]]=true; }
+  });
+  const sibPool={};
+  fgSection.forEach((r,i)=>{ const pk=parentOf[i]!==undefined?`p${parentOf[i]}`:'root'; sibPool[pk]=(sibPool[pk]||0)+fv(r.Weight); });
+  const reach=new Array(n).fill(0);
+  fgSection.forEach((r,i)=>{
+    const lv=getLevel(r);
+    if(lv===0){ reach[i]=1; return; }
+    const pk=parentOf[i]!==undefined?`p${parentOf[i]}`:'root';
+    const pool=sibPool[pk]||0;
+    const ratio=pool>0?fv(r.Weight)/pool:0;
+    const pr=parentOf[i]!==undefined?reach[parentOf[i]]:1;
+    reach[i]=pr*ratio;
+  });
+  const isUnderSC=(i,scName)=>{ let c=i; while(c!==undefined){ if(getLevelVal(fgSection[c])===scName) return true; c=parentOf[c]; } return false; };
+  const res={};
+  fgSCNames.forEach(scName=>{
+    let scReach=0, mwReach=0;
+    fgSection.forEach((r,i)=>{ if(getLevelVal(r)===scName) scReach+=reach[i]; });
+    fgSection.forEach((r,i)=>{
+      if(hasChild[i]) return;               // 只看葉節點
+      if(fv(r.Avg)<maxWin) return;          // 未達 Max Win 門檻（用原始 Avg）
+      if(isUnderSC(i,scName)) mwReach+=reach[i];
+    });
+    res[scName]=scReach>0?mwReach/scReach:0;
+  });
+  return res;
+}
+
+/* -------- COMPUTE -------- */
+function computeAll(){
+  const mgStart=rows.findIndex(r=>r[levelCols[0]]==='MG');
+  const fgSection=rows.slice(0,mgStart);
+  const mgSection=rows.slice(mgStart);
+
+  const L2c=levelCols[1]||'L2';
+  const L3c=levelCols[2]||'L3';
+
+  // 自動偵測 SC：MG section 的 L2 中以 SC 開頭的名稱
+  const mgL2All=mgSection.filter(r=>getLevel(r)===1);
+  const allL2Names=mgL2All.map(r=>r[L2c]);
+  const SC_NAMES=allL2Names.filter(n=>/^SC\d+$/i.test(n));
+  // FG section 裡任意層級出現的 SC = 會觸發 FG 的 SC
+  const fgAllNames=new Set();
+  fgSection.forEach(r=>{ const v=getLevelVal(r); if(v) fgAllNames.add(v); });
+  const FG_SC=SC_NAMES.filter(n=>fgAllNames.has(n));
+
+  // 用 getLevel() 統一判斷層級
+  const mgL2=mgL2All.filter(r=>!SC_NAMES.includes(r[L2c]));
+  const scRows=mgL2All.filter(r=>SC_NAMES.includes(r[L2c]));
+  const totalW=mgL2All.reduce((s,r)=>s+fv(r.Weight),0);
+
+  // SC 子節點 (level 2, 位置追蹤)；idx = SC 節點在 rows 的全域索引
+  const scData={};
+  let curSC=null;
+  mgSection.forEach((r,li)=>{
+    const lv=getLevel(r);
+    if(lv===1&&SC_NAMES.includes(r[L2c])){
+      curSC=r[L2c];
+      scData[curSC]={w:fv(r.Weight),idx:mgStart+li,children:[]};
+    } else if(curSC&&lv===2){
+      scData[curSC].children.push({l3:r[L3c]||'',w:fv(r.Weight),avg:fv(r.Avg)});
+    } else if(lv===1&&!SC_NAMES.includes(r[L2c])){
+      curSC=null;
+    }
+  });
+
+  // FG avg per SC — 支援任意深度的 FG 結構
+  const calcAvg=buildCalcAvg();
+  const fgAvgMap=computeFgAvgMap(fgSection,calcAvg,FG_SC);
+
+  // MG 一般區間 RTP — 用 calcAvg 從底層精確計算
+  const mgL2WithIdx=mgSection.map((r,i)=>({...r,_i:mgStart+i})).filter(r=>getLevel(r)===1&&!SC_NAMES.includes(r[L2c]));
+  const mgNormalRTP=mgL2WithIdx.reduce((s,r)=>{
+    const avg=calcAvg[r._i]!==undefined?calcAvg[r._i]:capAvg(fv(r.Avg));
+    return s+fv(r.Weight)*avg;
+  },0)/totalW;
+
+  // SC 贏分 RTP
+  let scWinRTP=0;
+  const scDetail=[];
+  for(const [name,d] of Object.entries(scData)){
+    const p=d.w/totalW;
+    const childTW=d.children.reduce((s,c)=>s+c.w,0);
+    // 均倍改用由底層重算的 calcAvg（與編輯頁 Avg 同源，反映深層調權）
+    const avgPay=(d.idx!==undefined&&calcAvg[d.idx]!==undefined)?calcAvg[d.idx]:(childTW?d.children.reduce((s,c)=>s+c.w*capAvg(c.avg),0)/childTW:capAvg(fv((scRows.find(r=>r[L2c]===name)||{Avg:0}).Avg)));
+    const contrib=p*avgPay;
+    scWinRTP+=contrib;
+    const non0xW=d.children.filter(c=>!is0X(c.l3)).reduce((s,c)=>s+c.w,0);
+    const scHitP=childTW?p*(non0xW/childTW):0;
+    scDetail.push({name,w:d.w,p,avgPay,contrib,scHitP,children:d.children,childTW,isFG:FG_SC.includes(name)});
+  }
+
+  const mgRTP=mgNormalRTP+scWinRTP;
+
+  // FG
+  const fgP=scDetail.filter(d=>d.isFG).reduce((s,d)=>s+d.p,0);
+  const fgRTP=scDetail.filter(d=>d.isFG).reduce((s,d)=>s+d.p*capAvg(fgAvgMap[d.name]||0),0);
+
+  // Hit%
+  const mg0xW=fv((mgL2.find(r=>is0X(r[L2c]))||{Weight:0}).Weight);
+  const hitMGNormal=(mgL2.reduce((s,r)=>s+fv(r.Weight),0)-mg0xW)/totalW;
+  const hitSC=scDetail.reduce((s,d)=>s+d.scHitP,0);
+  const hitMG=hitMGNormal+hitSC;
+  const hitFG=hitMG+fgP;
+  const cycle=fgP?1/fgP:0;
+  const avgBei=fgP?fgRTP/fgP:0;   // 倍率，不受 betMul 影響
+
+  // Max Win：FG 子樹中 Avg>=maxWin 的葉節點占比
+  const mwMap=computeMaxWinMap(fgSection,FG_SC);
+  scDetail.forEach(d=>{ d.mwCond=d.isFG?(mwMap[d.name]||0):0; d.mwPerSpin=d.p*d.mwCond; });
+  const mwOverallP=scDetail.reduce((s,d)=>s+(d.mwPerSpin||0),0);
+
+  // Extra Bet：RTP 類數值除以加注倍率（機率/倍率不受影響）
+  const bm=betMul||1;
+  return{
+    mgRTP:mgRTP/bm, mgNormalRTP:mgNormalRTP/bm, scWinRTP:scWinRTP/bm, fgRTP:fgRTP/bm, totalRTP:(mgRTP+fgRTP)/bm,
+    hitMG,hitFG,cycle,avgBei,totalW,
+    mgL2,scRows,scDetail,fgAvgMap,mgL2All,
+    mwMap,mwOverallP,maxWinSet:isFinite(maxWin),maxWinVal:maxWin,betMul:bm};
+}
+
+/* -------- STATS RENDER -------- */
+function pct(v,d=4){return(v*100).toFixed(d)+'%';}
+function num(v,d=2){return v.toFixed(d);}
+function fmtW(v){return Math.round(v).toLocaleString();}
+
+function renderStats(){
+  const c=computeAll();
+  document.getElementById('kRTP').textContent=pct(c.totalRTP,4);
+  document.getElementById('kMGRTP').textContent=pct(c.mgRTP,4);
+  document.getElementById('kFGRTP').textContent=pct(c.fgRTP,4);
+  document.getElementById('kHitMG').textContent=pct(c.hitMG,4);
+  document.getElementById('kHitFG').textContent=pct(c.hitFG,4);
+  document.getElementById('kCycle').textContent=num(c.cycle,2);
+  document.getElementById('kAvgBei').textContent=num(c.avgBei,2);
+  document.getElementById('kTotalW').textContent=fmtW(c.totalW);
+
+  // FG breakdown (SC4/SC5/SC6 觸發FG的部分)
+  const fgTbody=document.getElementById('fgBreakdown');
+  fgTbody.innerHTML='';
+  c.scDetail.filter(d=>d.isFG).forEach(d=>{
+    const rtpC=d.p*(c.fgAvgMap[d.name]||0)/c.betMul*100;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${d.name}</td><td>${pct(d.p,4)}</td><td>${num(c.fgAvgMap[d.name]||0,2)}x</td><td style="color:var(--purple)">${rtpC.toFixed(4)}%</td>`;
+    fgTbody.appendChild(tr);
+  });
+  const fgTotTr=document.createElement('tr');
+  fgTotTr.style.cssText='border-top:1px solid var(--border2);font-weight:500';
+  const fgTotP=c.scDetail.filter(d=>d.isFG).reduce((s,d)=>s+d.p,0);
+  fgTotTr.innerHTML=`<td>合計</td><td>${pct(fgTotP,4)}</td><td>${num(c.avgBei,2)}x</td><td style="color:var(--purple)">${pct(c.fgRTP,4)}</td>`;
+  fgTbody.appendChild(fgTotTr);
+
+  // MG Summary (含 SC 贏分拆解)
+  const mgSum=document.getElementById('mgSummary');
+  mgSum.innerHTML='';
+  [
+    ['MG 總 RTP',pct(c.mgRTP,4)],
+    ['　一般區間 RTP',pct(c.mgNormalRTP,4)],
+    ['　SC 贏分 RTP',pct(c.scWinRTP,4)],
+    ['MG Hit%',pct(c.hitMG,4)],
+    ['0X Weight',fmtW(fv((c.mgL2.find(r=>is0X(r[levelCols[1]]))||{Weight:0}).Weight))],
+    ['MG 倍率區間數',c.mgL2.length+''],
+  ].forEach(([k,v])=>{
+    const tr=document.createElement('tr');
+    const isSubItem=k.startsWith('　');
+    tr.innerHTML=`<td style="${isSubItem?'color:var(--muted);font-size:11px':''}">${k}</td><td style="color:${isSubItem?'var(--muted)':'var(--accent2)'}">${v}</td>`;
+    mgSum.appendChild(tr);
+  });
+
+  // SC 贏分明細
+  const scSect=document.getElementById('scWinDetail');
+  if(scSect){
+    scSect.innerHTML='';
+    c.scDetail.forEach(d=>{
+      const tr=document.createElement('tr');
+      const isFG=d.isFG;
+      tr.innerHTML=`<td>${d.name}${isFG?'<span style="font-size:9px;color:var(--accent);margin-left:4px">+FG</span>':''}</td>
+        <td>${pct(d.p,4)}</td>
+        <td>${num(d.avgPay,4)}x</td>
+        <td style="color:var(--amber)">${pct(d.contrib/c.betMul,4)}</td>`;
+      scSect.appendChild(tr);
+    });
+  }
+
+  // Max Win 頻率
+  const mwBody=document.getElementById('mwDetail');
+  const mwNote=document.getElementById('mwNote');
+  if(mwBody){
+    mwBody.innerHTML='';
+    if(!c.maxWinSet){
+      if(mwNote) mwNote.textContent='（請先在上方 Max Win 欄填入上限倍數）';
+      mwBody.innerHTML=`<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">尚未設定 Max Win，無法計算</td></tr>`;
+    } else {
+      if(mwNote) mwNote.textContent=`門檻：FG 葉節點 Avg ≥ ${fmtW(c.maxWinVal)}x 視為 Max Win`;
+      c.scDetail.filter(d=>d.isFG).forEach(d=>{
+        const cond=d.mwCond||0, per=d.mwPerSpin||0;
+        const tr=document.createElement('tr');
+        tr.innerHTML=`<td>${d.name}</td>
+          <td>${cond>0?pct(cond,4):'0%'}</td>
+          <td style="color:var(--muted)">${cond>0?num(1/cond,1):'—'}</td>
+          <td>${per>0?pct(per,6):'0%'}</td>
+          <td style="color:var(--amber)">${per>0?fmtW(1/per):'—'}</td>`;
+        mwBody.appendChild(tr);
+      });
+      const op=c.mwOverallP||0;
+      const tot=document.createElement('tr');
+      tot.style.cssText='border-top:1px solid var(--border2);font-weight:500';
+      tot.innerHTML=`<td>整體（含 FG 觸發率）</td><td>—</td><td>—</td>
+        <td>${op>0?pct(op,6):'0%'}</td>
+        <td style="color:var(--amber)">${op>0?fmtW(1/op):'—'}</td>`;
+      mwBody.appendChild(tot);
+    }
+  }
+
+  // MG distribution
+  const mgDist=document.getElementById('mgDist');
+  mgDist.innerHTML='';
+  const maxHit=Math.max(...c.mgL2.map(r=>fv(r.Weight)/c.totalW));
+  // 計算每列衍生值後依 mgSort 排序
+  const _mgCa=buildCalcAvg();
+  let mgRows=c.mgL2.map(r=>{
+    const w=fv(r.Weight);
+    const gi=rows.indexOf(r);
+    const avg=_mgCa[gi]!==undefined?_mgCa[gi]:capAvg(fv(r.Avg)); // 與編輯頁同源
+    return {r,w,h:w/c.totalW,rtp:w*avg/c.totalW/c.betMul,freq:w?c.totalW/w:0,name:r[levelCols[1]]||''};
+  });
+  if(mgSort.key){
+    mgRows.sort((a,b)=>{
+      let av=a[mgSort.key],bv=b[mgSort.key];
+      if(mgSort.key==='name'){ return mgSort.dir*String(av).localeCompare(String(bv),undefined,{numeric:true}); }
+      return mgSort.dir*(av-bv);
+    });
+  }
+  updateMgSortArrows();
+  mgRows.forEach(({r,w,h,rtp,freq})=>{
+    const barPct=maxHit?Math.min(h/maxHit*100,100):0;
+    const is0x=is0X(r[levelCols[1]]);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td style="${is0x?'color:var(--muted)':''}">${r.L2}</td>
+      <td>${fmtW(w)}</td>
+      <td>${pct(h,4)}</td>
+      <td style="color:var(--green)">${pct(rtp,4)}</td>
+      <td style="color:var(--muted)">${num(freq,3)}</td>
+      <td class="bar-cell">
+        <div class="bar-bg" style="width:${barPct.toFixed(1)}%;background:${is0x?'rgba(248,113,113,0.15)':'rgba(79,142,247,0.15)'}"></div>
+        <span class="bar-val" style="color:${is0x?'var(--red)':'var(--accent)'}">${pct(h,4)}</span>
+      </td>`;
+    mgDist.appendChild(tr);
+  });
+}
+
+function toggleSection(sec){
+  if(visibleSections.has(sec)) visibleSections.delete(sec);
+  else visibleSections.add(sec);
+  document.getElementById('secBtn'+sec).classList.toggle('on', visibleSections.has(sec));
+  renderEditor();
+}
+
+function toggleLevel(lv){
+  if(visibleLevels.has(lv)) visibleLevels.delete(lv);
+  else visibleLevels.add(lv);
+  const btn=document.getElementById('lvlBtn'+lv);
+  btn.classList.toggle('on', visibleLevels.has(lv));
+  renderEditor();
+}
+
+/* -------- EDITOR RENDER -------- */
+function getLevelVal2(r){ return getLevelVal(r); } // alias kept for safety
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function hi(text,q){if(!q)return esc(text);return esc(text).replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'),'<mark>$1</mark>');}
+
+// 根據目前 rows 的 weight，由下往上計算每一行的實際 Avg
+function buildCalcAvg(){
+  const calcAvg={};
+  const maxLv=levelCols.length-1; // 0-based, leaf = maxLv
+
+  // 建立 children map
+  const childrenOf=new Array(rows.length).fill(null).map(()=>[]);
+  const parentStack=new Array(levelCols.length).fill(-1); // parentStack[lv] = index of current node at that level
+  rows.forEach((r,i)=>{
+    const lv=getLevel(r);
+    parentStack[lv]=i;
+    // reset deeper levels
+    for(let d=lv+1;d<levelCols.length;d++) parentStack[d]=-1;
+    if(lv>0 && parentStack[lv-1]>=0) childrenOf[parentStack[lv-1]].push(i);
+  });
+
+  // 由深到淺計算
+  for(let lv=maxLv;lv>=0;lv--){
+    rows.forEach((r,i)=>{
+      if(getLevel(r)!==lv) return;
+      const ch=childrenOf[i];
+      if(ch.length===0){ calcAvg[i]=capAvg(fv(r.Avg)); return; }
+      const tw=ch.reduce((s,ci)=>s+fv(rows[ci].Weight),0);
+      calcAvg[i]=tw?ch.reduce((s,ci)=>s+fv(rows[ci].Weight)*(calcAvg[ci]??capAvg(fv(rows[ci].Avg))),0)/tw:0;
+    });
+  }
+
+  return calcAvg;
+}
+
+// 分支篩選：列出每一層的值，選一個就顯示「該節點＋整支子樹」（同名多支全顯示）
+function populateBranchFilter(){
+  const sel=document.getElementById('l1Filter');
+  if(!sel) return;
+  const perLevel=levelCols.map(()=>[]);
+  const seen=levelCols.map(()=>new Set());
+  rows.forEach(r=>{
+    const lv=getLevel(r), v=getLevelVal(r);
+    if(v && !seen[lv].has(v)){ seen[lv].add(v); perLevel[lv].push(v); }
+  });
+  let html='<option value="">全部顯示</option>';
+  perLevel.forEach((vals,lv)=>{
+    if(!vals.length) return;
+    html+=`<optgroup label="${esc(levelCols[lv])}">`;
+    vals.forEach(v=>{ html+=`<option value="${lv}|${esc(v)}">${esc(v)}</option>`; });
+    html+='</optgroup>';
+  });
+  sel.innerHTML=html;
+}
+
+// 依選取的「層|名稱」算出該分支涵蓋的 row idx（位置追蹤，含所有同名分支的子樹）
+function computeBranchSet(selVal){
+  const sep=selVal.indexOf('|');
+  if(sep<0) return null;
+  const lv=+selVal.slice(0,sep), name=selVal.slice(sep+1);
+  const set=new Set(); let until=-1;
+  rows.forEach((r,i)=>{
+    const l=getLevel(r);
+    if(until>=0 && l>until){ set.add(i); return; }
+    until=-1;
+    if(l===lv && getLevelVal(r)===name){ set.add(i); until=l; }
+  });
+  return set;
+}
+
+function renderEditor(){
+  const q=(document.getElementById('searchBox').value||'').toLowerCase().trim();
+  const l1f=document.getElementById('l1Filter').value;
+  const branchSet=l1f?computeBranchSet(l1f):null;
+  const spinProbTh=document.getElementById('spinProbTh');
+  if(spinProbTh){
+    spinProbTh.textContent=spinCount+'局內機率';
+    spinProbTh.title='抽到同一支籤（以 Count 均分節點機率）的機率：1-(1-節點整體占比/Count)^N';
+  }
+  const showf=document.getElementById('showFilter').value;
+  const calcAvg=buildCalcAvg();
+
+  // 用位置追蹤建立每一行的 parentKey（分母群組），及顏色
+  // 原則：向上找最近的上層節點，同一個 parent 下的同層節點共用一個 pool
+  const pctColors=['var(--accent)','var(--accent2)','var(--green)','var(--amber)'];
+  const parentKeys=new Array(rows.length);
+  const sectionOf=new Array(rows.length).fill('MG');
+  const curStack=new Array(levelCols.length).fill(-1);
+  let curSection='MG';
+  rows.forEach((r,i)=>{
+    const lv=getLevel(r);
+    curStack[lv]=i;
+    for(let d=lv+1;d<levelCols.length;d++) curStack[d]=-1;
+    if(lv===0){
+      parentKeys[i]='root';
+      curSection=r[levelCols[0]]||'MG';
+    } else {
+      parentKeys[i]=`p${curStack[lv-1]}`;
+    }
+    sectionOf[i]=curSection;
+  });
+
+  // 建立 pool：同一個 parentKey 的同層級 weight 加總
+  const poolMap={};
+  rows.forEach((r,i)=>{
+    const k=parentKeys[i];
+    poolMap[k]=(poolMap[k]||0)+fv(r.Weight);
+  });
+
+  // 偵測全零 pool（同一個 parent 底下所有子節點 weight 都是 0）
+  // 只在「這一支真的走得到」時才報：從該節點往上爬，若自己或任一祖先權重為 0
+  // 代表整支機率為 0（走不到），子權重全 0 無所謂 → 跳過不報、也不標紅
+  const branchReachable=(idx)=>{
+    let cur=idx;
+    while(cur!==undefined&&cur>=0){
+      const pk=parentKeys[cur];
+      if(pk==='root') break;                 // section 頂層(FG/MG)不納入判斷（非加權挑選）
+      if(fv(rows[cur].Weight)===0) return false;
+      cur=(pk&&pk.startsWith('p'))?parseInt(pk.slice(1)):undefined;
+    }
+    return true;
+  };
+  const zeroPools=new Set();
+  const zeroPoolInfo=[];
+  Object.entries(poolMap).forEach(([k,v])=>{
+    if(k!=='root'&&v===0){
+      const pIdx=parseInt(k.slice(1));
+      if(!(pIdx>=0&&rows[pIdx]&&branchReachable(pIdx))) return; // 不可達 → 不報
+      zeroPools.add(k);
+      if(pIdx>=0&&rows[pIdx]){
+        // 建立完整路徑
+        const pathParts=[];
+        let cur=pIdx;
+        while(cur!==undefined&&cur>=0){
+          pathParts.unshift(getLevelVal(rows[cur]));
+          const pk=parentKeys[cur];
+          cur=(pk&&pk.startsWith('p'))?parseInt(pk.slice(1)):undefined;
+        }
+        zeroPoolInfo.push({name:getLevelVal(rows[pIdx]),path:pathParts.join(' › '),idx:pIdx});
+      }
+    }
+  });
+
+  // 更新警告列
+  const warnEl=document.getElementById('allZeroWarning');
+  const warnMsg=document.getElementById('allZeroMsg');
+  if(zeroPoolInfo.length>0){
+    warnEl.style.display='flex';
+    warnMsg.innerHTML='子層權重全部為 0：'+zeroPoolInfo.map(z=>
+      `<span onclick="jumpToRow(${z.idx})" style="color:var(--red);text-decoration:underline;cursor:pointer;margin:0 2px" title="${z.path}">${z.path}</span>`
+    ).join('、');
+  } else {
+    warnEl.style.display='none';
+  }
+
+  // 計算整體占比：從 L2 開始，每一層的占比相乘
+  // L1(=level0): section header，整體占比 = 0（不參與）
+  // level1(L2): w / L2_pool
+  // level2(L3): parent整體占比 * w / L3_pool
+  // level3(L4): parent整體占比 * w / L4_pool ...
+  const globalRatio=new Array(rows.length).fill(0);
+  rows.forEach((r,i)=>{
+    const lv=getLevel(r);
+    const k=parentKeys[i];
+    const pool=poolMap[k]||0;
+    const myRatio=pool>0?fv(r.Weight)/pool:0;
+    if(lv<=1){
+      globalRatio[i]=myRatio;
+    } else {
+      const parentIdx=k.startsWith('p')?parseInt(k.slice(1)):-1;
+      const parentGlobal=parentIdx>=0?globalRatio[parentIdx]:1;
+      globalRatio[i]=parentGlobal*myRatio;
+    }
+  });
+
+  const filtered=rows.map((r,i)=>({...r,_idx:i})).filter(r=>{
+    const lv=getLevel(r);
+    if(!visibleLevels.has(lv)) return false;
+    if(!visibleSections.has(sectionOf[r._idx])) return false;
+    if(branchSet && !branchSet.has(r._idx)) return false;
+    if(showf==='changed'&&!changed.has(r._idx))return false;
+    if(q&&!getAllLevelVals(r).join(' ').toLowerCase().includes(q))return false;
+    return true;
+  });
+
+  const tbody=document.getElementById('editBody');
+  if(filtered.length===0){tbody.innerHTML=`<tr><td colspan="10"><div class="empty-state">沒有符合條件的資料</div></td></tr>`;updateBatchBar();return;}
+  window._filteredIdx=filtered.map(r=>r._idx);
+
+  const LEVEL_COLORS=['var(--accent)','var(--accent2)','var(--green)','var(--amber)','var(--purple)','var(--red)'];
+  const dotClass=(lv)=>`lvl-dot`; // use inline color instead
+  const lvColor=(lv)=>LEVEL_COLORS[lv%LEVEL_COLORS.length];
+
+  // 計算 FG 觸發率供 RTP占比使用
+  let fgTriggerRate=0;
+  const mgStartIdx=rows.findIndex(r=>r[levelCols[0]]==='MG');
+  if(mgStartIdx>=0){
+    const L2key=levelCols[1]||'L2';
+    const mgL2Rows=rows.slice(mgStartIdx).filter(r=>getLevel(r)===1);
+    const mgTotalW=mgL2Rows.reduce((s,r)=>s+fv(r.Weight),0);
+    const fgAllNm=new Set();
+    rows.slice(0,mgStartIdx).forEach(r=>{ const v=getLevelVal(r); if(v) fgAllNm.add(v); });
+    const scTrigW=mgL2Rows.filter(r=>/^SC\d+$/i.test(r[L2key])&&fgAllNm.has(r[L2key]))
+      .reduce((s,r)=>s+fv(r.Weight),0);
+    fgTriggerRate=mgTotalW>0?scTrigW/mgTotalW:0;
+  }
+
+  const frag=document.createDocumentFragment();
+  filtered.forEach(r=>{
+    const lv=getLevel(r);
+    const label=getLevelVal(r);
+    const isChg=changed.has(r._idx);
+    const isSel=selected.has(r._idx);
+    const isLocked=locked.has(r._idx);
+    const tr=document.createElement('tr');
+    tr.className=(isChg?'changed-row ':'')+(isSel?'sel-row ':'')+(isLocked?'locked-row':'');
+    tr.dataset.idx=r._idx;
+    tr.addEventListener('mouseenter',()=>showBreadcrumb(r._idx));
+    tr.addEventListener('mouseleave',()=>hideBreadcrumb());
+
+    // 選取欄 + 鎖定鈕
+    const selTd=document.createElement('td');selTd.className='sel-col';
+    const chk=document.createElement('input');
+    chk.type='checkbox';chk.className='row-check';chk.checked=isSel;chk.dataset.idx=r._idx;
+    chk.addEventListener('change',()=>{ toggleRowSelect(r._idx,chk.checked); tr.classList.toggle('sel-row',chk.checked); });
+    const lockBtn=document.createElement('button');
+    lockBtn.className='lock-btn'+(isLocked?' locked':'');
+    lockBtn.innerHTML=isLocked?'🔒':'🔓';
+    lockBtn.title=isLocked?'已鎖定，點擊解鎖':'點擊鎖定（批次/反算會跳過）';
+    lockBtn.addEventListener('click',()=>toggleLock(r._idx));
+    selTd.appendChild(chk);selTd.appendChild(lockBtn);
+    tr.appendChild(selTd);
+
+    const nameTd=document.createElement('td');nameTd.className='name-col';
+    const inds=Array(lv).fill('<span class="indent"></span>').join('');
+    nameTd.innerHTML=`${inds}<span class="lvl-dot" style="background:${lvColor(lv)}"></span>${hi(label,q)}`;
+    tr.appendChild(nameTd);
+
+    const cTd=document.createElement('td');cTd.className='num-col';
+    cTd.textContent=r.Count?Number(r.Count).toLocaleString():'';tr.appendChild(cTd);
+
+    // Avg
+    const computedAvg=calcAvg[r._idx];
+    const csvAvg=fv(r.Avg);
+    const isLeaf=lv===levelCols.length-1;
+    const hasChildren=!isLeaf;
+    const displayAvg=hasChildren?(computedAvg!==undefined?computedAvg:csvAvg):capAvg(csvAvg);
+    const avgDiff=hasChildren&&Math.abs((computedAvg??csvAvg)-csvAvg)>0.001;
+    const isCapped=isLeaf&&csvAvg>maxWin&&maxWin<Infinity;
+    const aTd=document.createElement('td');aTd.className='avg-col';
+    aTd.style.color=lvColor(lv);
+    if(avgDiff) aTd.style.textDecoration='underline dotted';
+    if(isCapped) aTd.style.outline='1px solid var(--red)';
+    aTd.title=isCapped?`原始值: ${csvAvg.toFixed(4)}，已套用 Max Win: ${maxWin}`
+      :avgDiff?`CSV原始值: ${csvAvg.toFixed(4)}　計算值: ${computedAvg.toFixed(4)}`:'';
+    aTd.textContent=displayAvg.toFixed(4);
+    tr.appendChild(aTd);
+
+    // Weight input
+    const wTd=document.createElement('td');wTd.className='w-col';
+    const inp=document.createElement('input');
+    const isZeroPool=zeroPools.has(parentKeys[r._idx]);
+    inp.type='number';inp.className='w-input'+(isChg?' mod':'')+(isZeroPool?' zero-pool':'');
+    inp.value=r.Weight;inp.min=0;inp.dataset.idx=r._idx;
+    if(isLocked) inp.disabled=true;
+    if(isChg) inp.title=`原值 ${origWeights[r._idx]} → 現值 ${r.Weight}`;
+
+    // 占比 td
+    const pctTd=document.createElement('td');
+    pctTd.style.cssText='text-align:right;font-size:11px;white-space:nowrap;width:80px;padding-right:12px';
+    const color=lvColor(lv);
+
+    const updatePct=()=>{
+      const k=parentKeys[r._idx];
+      const pool=poolMap[k]||0;
+      const w=fv(inp.value);
+      const ratio=pool>0?w/pool*100:0;
+      pctTd.innerHTML=`<span style="color:${color};font-weight:500">${ratio.toFixed(2)}%</span>`;
+    };
+    updatePct();
+
+    inp.addEventListener('change',()=>{
+      const idx=parseInt(inp.dataset.idx);
+      const oldW=rows[idx].Weight;
+      if(String(inp.value)===String(oldW)) return; // 無變更不記錄
+      pushUndo([{idx,oldVal:oldW}]);
+      const oldWN=fv(oldW);
+      const newW=fv(inp.value);
+      const k=parentKeys[idx];
+      poolMap[k]=(poolMap[k]||0)-oldWN+newW;
+      rows[idx].Weight=inp.value;
+      const mod=inp.value!==origWeights[idx];
+      if(mod){changed.add(idx);tr.classList.add('changed-row');inp.classList.add('mod');}
+      else{changed.delete(idx);tr.classList.remove('changed-row');inp.classList.remove('mod');}
+      updateChangesUI();
+      renderEditor();
+      if(currentTab==='stats') renderStats();
+
+    });
+
+    wTd.appendChild(inp);tr.appendChild(wTd);
+    tr.appendChild(pctTd);
+
+    // 整體占比 td
+    const gPctTd=document.createElement('td');
+    gPctTd.style.cssText='text-align:right;font-size:11px;white-space:nowrap;width:80px;padding-right:12px';
+    const gr=globalRatio[r._idx]*100;
+    gPctTd.innerHTML=`<span style="color:var(--muted);font-weight:500">${gr<0.0001&&gr>0?gr.toExponential(2):gr.toFixed(4)}%</span>`;
+    tr.appendChild(gPctTd);
+
+    // 整體頻率 td（整體占比的倒數，占比太小時方便評估）
+    const gFreqTd=document.createElement('td');
+    gFreqTd.style.cssText='text-align:right;font-size:11px;white-space:nowrap;width:90px;padding-right:12px';
+    const gRatio=globalRatio[r._idx];
+    gFreqTd.innerHTML=gRatio>0?`<span style="color:var(--muted)">${fmtW(1/gRatio)}</span>`:'<span style="color:var(--muted2)">—</span>';
+    tr.appendChild(gFreqTd);
+
+    // N局內機率 td：抽到「同一支籤」的機率 = 1-(1-p_ticket)^N
+    // p_ticket = 節點整體占比 / Count（節點底下的籤數，均分節點機率）
+    const spinProbTd=document.createElement('td');
+    spinProbTd.style.cssText='text-align:right;font-size:11px;white-space:nowrap;width:110px;padding-right:12px';
+    const ticketCount=fv(r.Count);
+    const pTicket=(gRatio>0&&ticketCount>0)?gRatio/ticketCount:0;
+    if(pTicket>0){
+      const pN=(1-Math.pow(1-pTicket,spinCount))*100;
+      spinProbTd.innerHTML=`<span style="color:var(--accent2);font-weight:500">${pN<0.0001&&pN>0?pN.toExponential(2):pN.toFixed(4)}%</span>`;
+    } else {
+      spinProbTd.innerHTML='<span style="color:var(--muted2)">—</span>';
+    }
+    tr.appendChild(spinProbTd);
+
+    // RTP占比 td（只顯示 MG）
+    const rtpTd=document.createElement('td');
+    rtpTd.style.cssText='text-align:right;font-size:11px;white-space:nowrap;width:80px;padding-right:12px';
+    const isFGSection=sectionOf[r._idx]!=='MG';
+    if(!isFGSection){
+      const nodeAvg=calcAvg[r._idx]!==undefined?calcAvg[r._idx]:capAvg(fv(r.Avg));
+      const rtpContrib=globalRatio[r._idx]*nodeAvg/betMul*100;
+      rtpTd.innerHTML=`<span style="color:var(--purple);font-weight:500">${rtpContrib<0.0001&&rtpContrib>0?rtpContrib.toExponential(2):rtpContrib.toFixed(4)}%</span>`;
+    }
+    tr.appendChild(rtpTd);
+
+    frag.appendChild(tr);
+  });
+  tbody.innerHTML='';tbody.appendChild(frag);
+  updateEditorLiveStats();
+  updateBatchBar();
+  // 鍵盤導覽後重新聚焦
+  if(pendingFocusIdx!==null){
+    const t=tbody.querySelector(`.w-input[data-idx="${pendingFocusIdx}"]`);
+    pendingFocusIdx=null;
+    if(t&&!t.disabled){ t.focus(); t.select(); }
+  }
+
+  // 儲存 parent chain 供 breadcrumb 使用
+  window._parentChain={};
+  rows.forEach((r,i)=>{
+    const k=parentKeys[i];
+    if(k&&k.startsWith('p')){
+      window._parentChain[i]=parseInt(k.slice(1));
+    }
+  });
+  window._rowLevelColors=LEVEL_COLORS;
+  fitTableHeight();
+}
+
+// 讓表格在自己的區域內捲動（欄位標題釘頂），高度 = 視窗剩餘空間
+function fitTableHeight(){
+  const tw=document.getElementById('tableWrapEl');
+  if(!tw || currentTab!=='editor') return;
+  const top=tw.getBoundingClientRect().top; // 距視窗頂端（= 導覽列 + 固定區塊高度）
+  const h=window.innerHeight - top - 8;
+  tw.style.maxHeight = Math.max(200, h) + 'px';
+}
+
+function jumpToRow(idx){
+  // 確保在編輯頁
+  if(currentTab!=='editor') switchTab('editor');
+  // 確保該層級可見
+  const lv=getLevel(rows[idx]);
+  if(!visibleLevels.has(lv)){
+    visibleLevels.add(lv);
+    const btn=document.getElementById('lvlBtn'+lv);
+    if(btn) btn.classList.add('on');
+    renderEditor();
+  }
+  // 找到對應的 tr
+  setTimeout(()=>{
+    const twEl=document.getElementById('tableWrapEl');
+    const trs=twEl.querySelectorAll('tbody tr[data-idx]');
+    for(const tr of trs){
+      if(parseInt(tr.dataset.idx)===idx){
+        tr.scrollIntoView({behavior:'smooth',block:'center'});
+        tr.style.transition='background 0.2s';
+        tr.style.background='rgba(248,113,113,0.2)';
+        setTimeout(()=>{tr.style.background='';},2000);
+        break;
+      }
+    }
+  },100);
+}
+
+function showBreadcrumb(idx){
+  clearTimeout(window._bcTimer);
+  const bar=document.getElementById('breadcrumbBar');
+  const content=document.getElementById('breadcrumbContent');
+  if(!rows.length||idx<0){bar.style.visibility='hidden';return;}
+
+  const COLORS=window._rowLevelColors||['var(--accent)','var(--accent2)','var(--green)','var(--amber)','var(--purple)','var(--red)'];
+
+  // 往上追溯 parent chain（不含自己）
+  const chain=[];
+  let cur=window._parentChain?.[idx];
+  while(cur!==undefined&&cur>=0){
+    const r=rows[cur];
+    const rlv=getLevel(r);
+    const label=getLevelVal(r);
+    chain.unshift({label,lv:rlv,color:COLORS[rlv%COLORS.length]});
+    cur=window._parentChain?.[cur];
+  }
+
+  if(chain.length===0){bar.style.visibility='hidden';return;}
+
+  bar.style.visibility='visible';
+  content.innerHTML=chain.map(c=>
+    `<span class="bc-item" style="color:${c.color}"><span class="lvl-dot" style="background:${c.color};width:5px;height:5px;border-radius:50%;display:inline-block"></span>${c.label}</span>`
+  ).join('<span class="bc-arrow">›</span>');
+}
+
+function hideBreadcrumb(){
+  // 延遲隱藏，避免在行之間快速移動時閃爍
+  clearTimeout(window._bcTimer);
+  window._bcTimer=setTimeout(()=>{
+    const bar=document.getElementById('breadcrumbBar');
+    if(bar) bar.style.visibility='hidden';
+  },300);
+}
+
+function updateEditorLiveStats(){
+  if(!rows.length) return;
+  const c=computeAll();
+  const origC=computeAllFromOrig();
+  // fmt: 主數值格式；dfmt: 差值格式
+  const render=(id,cur,orig,fmt,dfmt)=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    const changedNow=Math.abs(cur-orig)>1e-9;
+    let html=fmt(cur);
+    if(changedNow&&showDelta){
+      const dv=cur-orig;
+      html+=`<span style="font-size:10px;margin-left:5px;font-weight:600;color:${dv>0?'var(--green)':'var(--red)'}">${dv>0?'▲':'▼'}${dfmt(Math.abs(dv))}</span>`;
+    }
+    el.innerHTML=html;
+    el.classList.toggle('changed', changedNow);
+  };
+  const p=v=>pct(v,4), pd=v=>(v*100).toFixed(4)+'%';
+  const n=v=>v.toFixed(2), nd=v=>v.toFixed(2);
+  render('edRTP',   c.totalRTP,origC.totalRTP,p,pd);
+  render('edMGRTP', c.mgRTP,   origC.mgRTP,   p,pd);
+  render('edFGRTP', c.fgRTP,   origC.fgRTP,   p,pd);
+  render('edHitMG', c.hitMG,   origC.hitMG,   p,pd);
+  render('edHitFG', c.hitFG,   origC.hitFG,   p,pd);
+  render('edCycle', c.cycle,   origC.cycle,   n,nd);
+  render('edAvgBei',c.avgBei,  origC.avgBei,  n,nd);
+  document.getElementById('editorLiveStats').style.display='flex';
+}
+
+// 用原始 weight 計算一份基準值
+function computeAllFromOrig(){
+  const saved=rows.map(r=>r.Weight);
+  rows.forEach((r,i)=>r.Weight=origWeights[i]);
+  const c=computeAll();
+  rows.forEach((r,i)=>r.Weight=saved[i]);
+  return c;
+}
+
+// 將一組變更推入 undo stack（批次 = 一組多筆）
+function pushUndo(changes){
+  if(!changes.length) return;
+  undoStack.push({changes});
+  redoStack=[];
+}
+
+function applyHistoryGroup(group, toStack){
+  // 還原/重做一整組，並把「當前值」記錄到反方向 stack
+  const inverse=group.changes.map(({idx})=>({idx,oldVal:rows[idx].Weight}));
+  group.changes.forEach(({idx,oldVal})=>{
+    rows[idx].Weight=oldVal;
+    if(oldVal===origWeights[idx]) changed.delete(idx);
+    else changed.add(idx);
+  });
+  toStack.push({changes:inverse});
+  updateChangesUI();
+  renderEditor();
+  if(currentTab==='stats') renderStats();
+}
+
+function undoLast(){
+  if(!undoStack.length) return;
+  applyHistoryGroup(undoStack.pop(), redoStack);
+}
+
+function redoLast(){
+  if(!redoStack.length) return;
+  applyHistoryGroup(redoStack.pop(), undoStack);
+}
+
+function updateChangesUI(){
+  const pill=document.getElementById('changesPill');
+  const resetBtn=document.getElementById('resetBtn');
+  const undoBtn=document.getElementById('undoBtn');
+  if(changed.size>0){
+    pill.style.display='inline-flex';pill.textContent=`${changed.size} 項已修改`;
+    resetBtn.style.display='inline-flex';
+  } else {
+    pill.style.display='none';resetBtn.style.display='none';
+  }
+  undoBtn.style.display=undoStack.length>0?'inline-flex':'none';
+  const redoBtn=document.getElementById('redoBtn');
+  redoBtn.style.display=redoStack.length>0?'inline-flex':'none';
+}
+
+/* -------- ACTIONS -------- */
+function switchTab(tab){
+  currentTab=tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('[onclick]').forEach(b=>{if(b.getAttribute('onclick')===`switchTab('${tab}')`)b.classList.add('active');});
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(tab==='stats'?'pageStats':'pageEditor').classList.add('active');
+  if(tab==='stats'&&rows.length)renderStats();
+  if(tab==='editor'&&rows.length)renderEditor();
+}
+
+function resetAll(){
+  rows.forEach((r,i)=>r.Weight=origWeights[i]);
+  changed.clear();
+  undoStack=[];
+  redoStack=[];
+  updateChangesUI();
+  renderEditor();
+  if(currentTab==='stats') renderStats();
+
+}
+
+function exportCSV(){
+  if(!rows.length){ showToast('請先載入 CSV'); return; }
+  // 用頁面內建的檔名視窗（不靠系統 prompt，sandbox/預覽也能用）；實際組檔在 confirmExport
+  const def = lastExportName || ('weights'+(window._currentGroup?'_'+window._currentGroup:'')+'_edited.csv');
+  const inp=document.getElementById('exportNameInput');
+  if(inp) inp.value=def;
+  document.getElementById('exportModal').classList.add('show');
+  setTimeout(()=>{ if(inp){ inp.focus(); inp.select(); } },40);
+}
+
+function closeExportModal(){ document.getElementById('exportModal').classList.remove('show'); }
+
+// 由檔名視窗的「下載」觸發：組出 CSV 並下載
+function confirmExport(){
+  let name=(document.getElementById('exportNameInput').value||'').trim();
+  if(!name) name='weights_edited.csv';
+  if(!/\.csv$/i.test(name)) name+='.csv';
+  lastExportName=name;
+  closeExportModal();
+
+  let exportRows=rows, exportCols=COLS;
+  if(window._src && window._currentGroup!=null){
+    flushEditsToSource();
+    exportRows=window._src.rows;
+    exportCols=[...window._src.g.levelCols,'Count','Avg','Weight'];
+  }
+  const hdr=exportCols.join(',');
+  const lines=exportRows.map(r=>exportCols.map(c=>r[c]!==undefined?r[c]:'').join(','));
+  const blob=new Blob([hdr+'\n'+lines.join('\n')],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=name;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
+
+function reopen(){
+  hideGroupSwitcher();
+  document.getElementById('dropOverlay').style.display='flex';
+  document.getElementById('appNav').style.display='none';
+  document.getElementById('statsContent').style.display='none';
+  document.getElementById('statsEmpty').style.display='flex';
+  // 隱藏所有 page
+  document.getElementById('pageStats').classList.add('active');
+  document.getElementById('pageEditor').classList.remove('active');
+  // 重置 fileInput，讓同一檔案也能再次觸發
+  document.getElementById('fileInput').value='';
+}
+
+/* -------- FILE INPUT -------- */
+const dropBox=document.getElementById('dropBox');
+const fileInput=document.getElementById('fileInput');
+dropBox.addEventListener('click',()=>fileInput.click());
+dropBox.addEventListener('dragover',e=>{e.preventDefault();dropBox.classList.add('over');});
+dropBox.addEventListener('dragleave',()=>dropBox.classList.remove('over'));
+dropBox.addEventListener('drop',e=>{e.preventDefault();dropBox.classList.remove('over');if(e.dataTransfer.files[0])readFile(e.dataTransfer.files[0]);});
+fileInput.addEventListener('change',()=>{if(fileInput.files[0])readFile(fileInput.files[0]);});
+document.getElementById('dropOverlay').addEventListener('dragover',e=>e.preventDefault());
+document.getElementById('dropOverlay').addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files[0])readFile(e.dataTransfer.files[0]);});
+// 智慧解碼：先試 UTF-8，解不了（含替代字元）就退回 Big5
+function smartDecode(buf){
+  let text=new TextDecoder('utf-8').decode(buf);
+  if(text.includes('�')){
+    try{ const t2=new TextDecoder('big5').decode(buf); if(t2 && !t2.includes('�')) text=t2; }catch(e){}
+  }
+  return text;
+}
+
+function readFile(f){
+  const r=new FileReader();
+  r.onload=ev=>{ beginLoad(smartDecode(ev.target.result)); };
+  r.readAsArrayBuffer(f);
+}
+
+// 匯入入口：先偵測有無「分組層」，有就跳選單，否則直接載入
+// 原始 rows 與分組資訊存在 window._src，讓之後可即時切換分組不必重拖檔
+function beginLoad(text){
+  const parsed=parseCSV(text);
+  if(!parsed.length){ loadData(text); return; }
+  const g=detectGroupLayer(parsed);
+  window._src={rows:parsed, g};
+  if(g && g.groups.length>=2){
+    showGroupPicker(g.groups);
+  } else {
+    hideGroupSwitcher();
+    loadData(null, parsed);
+  }
+}
+
+// 套用某個分組（null = 全部合併）：從原始 rows 重新攤平並載入
+function applyGroup(groupName){
+  const src=window._src; if(!src) return;
+  flushEditsToSource();               // 先把目前分組的編輯保存回原始資料
+  window._currentGroup=groupName;
+  if(groupName===null){ loadData(null, src.rows); }
+  else { loadData(null, collapseGroup(src.rows, groupName, src.g.level, src.g.levelCols)); }
+  if(src.g && src.g.groups.length>=2) populateGroupSwitcher(src.g.groups, groupName);
+  else hideGroupSwitcher();
+  const sel=document.getElementById('betModeSel');
+  if(groupName && /extra/i.test(groupName)){
+    if(sel){ sel.value='extra'; onBetModeChange(true); }
+    showToast(`已載入 ${groupName}，已開啟額外加注模式，請填加注倍率`);
+  } else if(groupName && /buy/i.test(groupName)){
+    if(sel){ sel.value='buy'; onBetModeChange(true); }
+    showToast(`已載入 ${groupName}，已開啟 Buy Bonus 模式，請填買入倍數`);
+  } else {
+    showToast(groupName?`已載入 ${groupName} 分組`:'已載入（全部合併）');
+  }
+}
+
+// 導覽列分組下拉：即時切換，不必重新匯入
+function populateGroupSwitcher(groups,current){
+  const wrap=document.getElementById('groupSwitchWrap'), sel=document.getElementById('groupSwitchSel');
+  if(!wrap||!sel) return;
+  sel.innerHTML='';
+  groups.forEach(g=>{ const o=document.createElement('option'); o.value=g; o.textContent=g; sel.appendChild(o); });
+  const om=document.createElement('option'); om.value='__merge__'; om.textContent='全部合併'; sel.appendChild(om);
+  sel.value=current==null?'__merge__':current;
+  wrap.style.display='flex';
+}
+function hideGroupSwitcher(){ const w=document.getElementById('groupSwitchWrap'); if(w) w.style.display='none'; }
+
+function onGroupSwitch(){
+  const sel=document.getElementById('groupSwitchSel'); if(!sel) return;
+  // 切換前的編輯會由 applyGroup→flushEditsToSource 保存回原始資料，不會遺失
+  applyGroup(sel.value==='__merge__'?null:sel.value);
+}
+
+// 偵測分組層：在 section(L1) 底下的 level1 節點中，跨多個 section 重複出現且「不像倍率/SC」的名稱
+function detectGroupLayer(rowsArr){
+  const lc=detectLevelCols(Object.keys(rowsArr[0]||{}));
+  if(lc.length<2) return null;
+  const lvOf=r=>{ for(let i=lc.length-1;i>=0;i--){ if(r[lc[i]]&&String(r[lc[i]]).trim())return i; } return 0; };
+  const perSection={}; let curSec=null;
+  rowsArr.forEach(r=>{
+    const lv=lvOf(r);
+    if(lv===0){ curSec=r[lc[0]]; if(curSec) perSection[curSec]=perSection[curSec]||new Set(); }
+    else if(lv===1 && curSec){ perSection[curSec].add(r[lc[1]]); }
+  });
+  const sections=Object.keys(perSection);
+  if(!sections.length) return null;
+  const count={};
+  sections.forEach(s=>perSection[s].forEach(n=>{ count[n]=(count[n]||0)+1; }));
+  const isPayoutLike=n=>/^\s*(0x?$|\d+(\.\d+)?x?([-~]\d+)?|sc\d+|hit\d)/i.test(String(n).trim());
+  const groups=Object.keys(count).filter(n=>count[n]>=2 && !isPayoutLike(n));
+  return groups.length>=2 ? {level:1, groups, levelCols:lc} : null;
+}
+
+// 攤平（縮排樹狀格式：每列只填自己那層，靠位置追蹤分組）
+// 只保留指定分組，移除該分組層，更深層往上遞補一格；欄位重新命名為連續 L1..Ln
+function collapseGroup(rowsArr, groupName, groupLevel, lc){
+  const lvOf=r=>{ for(let i=lc.length-1;i>=0;i--){ if(r[lc[i]]&&String(r[lc[i]]).trim())return i; } return 0; };
+  const newCols=Array.from({length:lc.length-1},(_,i)=>'L'+(i+1));
+  const out=[];
+  let curGroup=null;
+  rowsArr.forEach((r,idx)=>{
+    const lv=lvOf(r);
+    const val=r[lc[lv]]||'';
+    if(lv<groupLevel){ curGroup=null; }              // section 標題等 → 保留，重置分組
+    else if(lv===groupLevel){ curGroup=val; return; } // 分組標題列 → 設定分組並丟棄自身
+    else { if(curGroup!==groupName) return; }          // 更深層 → 只留目前分組
+    const newIdx = lv>groupLevel ? lv-1 : lv;          // 該分組層以下往上遞補一格
+    const o={}; newCols.forEach(c=>o[c]='');
+    o[newCols[newIdx]]=val;
+    o.Count=r.Count; o.Avg=r.Avg; o.Weight=r.Weight;
+    o._srcIdx=idx;                                      // 記住對應的原始列，供匯出寫回
+    out.push(o);
+  });
+  return out;
+}
+
+// 把目前分組編輯後的權重寫回原始資料（window._src.rows），供匯出/切換保存
+function flushEditsToSource(){
+  if(window._src && window._currentGroup!=null){
+    rows.forEach(r=>{ if(r._srcIdx!=null && window._src.rows[r._srcIdx]) window._src.rows[r._srcIdx].Weight=r.Weight; });
+  }
+}
+
+function showGroupPicker(groups){
+  const body=document.getElementById('groupPickerBody');
+  let h='<div style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.7">偵測到此檔含多個資料分組（例如下注模式）。選一個載入 —— 工具會只保留該分組並攤平該層，讓 SC／倍率分布回到正確層級。</div><div style="display:flex;flex-direction:column;gap:8px">';
+  groups.forEach((g,i)=>{ h+=`<button class="btn accent" style="justify-content:center;padding:9px" onclick="pickGroupIdx(${i})">${esc(g)}</button>`; });
+  h+=`<button class="btn" style="justify-content:center;padding:9px" onclick="pickGroupIdx(-1)">全部合併（不拆分）</button></div>`;
+  body.innerHTML=h;
+  document.getElementById('groupModal').classList.add('show');
+}
+
+function pickGroupIdx(i){
+  const src=window._src;
+  document.getElementById('groupModal').classList.remove('show');
+  if(!src) return;
+  applyGroup(i<0 ? null : src.g.groups[i]);
+}
+
+function cancelGroupPick(){
+  document.getElementById('groupModal').classList.remove('show');
+}
+
+document.getElementById('searchBox').addEventListener('input',renderEditor);
+document.getElementById('l1Filter').addEventListener('change',renderEditor);
+document.getElementById('showFilter').addEventListener('change',renderEditor);
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){ e.preventDefault(); undoLast(); }
+  if((e.ctrlKey||e.metaKey)&&e.key==='y'){ e.preventDefault(); redoLast(); }
+  if((e.ctrlKey||e.metaKey)&&e.key==='s'){ e.preventDefault(); quickSave(); }
+  if(e.key==='Escape'){ closeSolver(); closeFileCompare(); closeCompare(); }
+});
+
+// 鍵盤導覽（方向鍵移動 / Enter 跳下一格 / Ctrl+↑↓ 微調，Shift 放大 10）
+document.getElementById('editBody').addEventListener('keydown',onGridKey);
+
+// 視窗縮放時重算表格捲動區高度
+window.addEventListener('resize',fitTableHeight);
+
+// 比較檔案載入
+document.getElementById('compareFileInput').addEventListener('change',function(){
+  const f=this.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=ev=>{ handleCompareFile(smartDecode(ev.target.result)); };
+  rd.readAsArrayBuffer(f);
+  this.value='';
+});
+
+// 主題初始化
+if(localStorage.getItem('deckWE_theme')==='light') document.body.classList.add('light');
+
+/* ================= SELECTION / LOCK / BATCH (D + B) ================= */
+function toggleRowSelect(idx,on){ if(on)selected.add(idx); else selected.delete(idx); updateBatchBar(); }
+function toggleLock(idx){ if(locked.has(idx))locked.delete(idx); else locked.add(idx); renderEditor(); }
+function selectAllVisible(){ (window._filteredIdx||[]).forEach(i=>selected.add(i)); renderEditor(); }
+function clearSelection(){ selected.clear(); renderEditor(); }
+function toggleSelectAll(cb){ if(cb.checked) selectAllVisible(); else clearSelection(); }
+function updateBatchBar(){
+  const bar=document.getElementById('batchBar');
+  const cnt=document.getElementById('batchCount');
+  const n=selected.size;
+  if(bar) bar.classList.toggle('show', n>0);
+  if(cnt) cnt.textContent=`已選 ${n} 行`;
+  const selAll=document.getElementById('selAllCheck');
+  if(selAll){ const vis=window._filteredIdx||[]; selAll.checked=vis.length>0&&vis.every(i=>selected.has(i)); }
+}
+
+function applyBatch(){
+  const ids=[...selected].filter(i=>!locked.has(i));
+  if(!ids.length){ showToast('沒有可套用的行（可能都被鎖定）'); return; }
+  const op=document.getElementById('batchOp').value;
+  const val=parseFloat(document.getElementById('batchVal').value);
+  if(isNaN(val)){ showToast('請輸入數值'); return; }
+  const changes=ids.map(i=>({idx:i,oldVal:rows[i].Weight}));
+  if(op==='redist'){
+    const cur=ids.map(i=>fv(rows[i].Weight));
+    const sum=cur.reduce((s,x)=>s+x,0);
+    if(sum<=0){ showToast('選取行權重總和為 0，無法依比例調整'); return; }
+    ids.forEach((i,j)=>{ rows[i].Weight=String(Math.round(cur[j]/sum*val)); });
+  } else {
+    ids.forEach(i=>{
+      const w=fv(rows[i].Weight);
+      let nw = op==='mul'?w*val : op==='add'?w+val : val;
+      if(nw<0) nw=0;
+      rows[i].Weight=String(op==='set'&&!Number.isInteger(val)?nw:Math.round(nw));
+    });
+  }
+  pushUndo(changes);
+  ids.forEach(i=>{ if(String(rows[i].Weight)!==String(origWeights[i]))changed.add(i); else changed.delete(i); });
+  updateChangesUI(); renderEditor(); if(currentTab==='stats') renderStats();
+  showToast(`已套用批次調整（${ids.length} 行）`);
+}
+
+// 依 Count（資料筆數）設定 Weight。有勾選→只動勾選行；沒勾選→全部。鎖定行與無 Count 的行一律跳過
+function weightsFromCount(){
+  if(!rows.length){ showToast('請先載入 CSV'); return; }
+  const base=selected.size>0 ? [...selected] : rows.map((r,i)=>i);
+  const ids=base.filter(i=>!locked.has(i)&&String(rows[i].Count??'').trim()!=='');
+  if(!ids.length){ showToast('沒有可套用的行（未勾選有效行、Count 為空或全被鎖定）'); return; }
+  const scopeTxt=selected.size>0?`勾選的 ${ids.length} 行`:`全部 ${ids.length} 行`;
+  if(!confirm(`將${scopeTxt}的 Weight 設為各自的 Count（資料筆數）？可用 Ctrl+Z 還原。`)) return;
+  const changes=ids.map(i=>({idx:i,oldVal:rows[i].Weight}));
+  ids.forEach(i=>{ rows[i].Weight=String(rows[i].Count).trim(); });
+  pushUndo(changes);
+  ids.forEach(i=>{ if(String(rows[i].Weight)!==String(origWeights[i]))changed.add(i); else changed.delete(i); });
+  updateChangesUI(); renderEditor(); if(currentTab==='stats') renderStats();
+  showToast(`已依 Count 設定 ${ids.length} 行的權重`);
+}
+
+/* ================= 目標 RTP 反算 (A) ================= */
+// 找出要縮放的 row idx，依「調整對象」下拉選單決定
+function solverScopeIdx(){
+  const modeEl=document.getElementById('solverScopeSel');
+  const mode=modeEl?modeEl.value:'selected';
+  const mgStart=rows.findIndex(r=>r[levelCols[0]]==='MG');
+  const L2c=levelCols[1]||'L2';
+  const inMG=i=>mgStart<0||i>=mgStart;
+  const notLocked=i=>!locked.has(i);
+
+  if(mode==='selected'){
+    const sel=[...selected].filter(notLocked);
+    return {idx:sel,label:sel.length?`勾選的 ${sel.length} 行`:'（尚未勾選任何行）'};
+  }
+  if(mode==='zerox'){
+    const idx=[];
+    rows.forEach((r,i)=>{ if(inMG(i)&&getLevel(r)===1&&is0X(r[L2c])&&notLocked(i)) idx.push(i); });
+    return {idx,label:`0X 空手（${idx.length} 行）`};
+  }
+  if(mode==='mgnormal'){
+    const idx=[];
+    rows.forEach((r,i)=>{
+      if(inMG(i)&&getLevel(r)===1&&!is0X(r[L2c])&&!/^SC\d+$/i.test(r[L2c]||'')&&notLocked(i)) idx.push(i);
+    });
+    return {idx,label:`MG 一般區間（${idx.length} 行）`};
+  }
+  // sc：MG 中會觸發 FG 的 SC 行
+  const fgNames=new Set();
+  rows.slice(0,mgStart<0?0:mgStart).forEach(r=>{ const v=getLevelVal(r); if(v)fgNames.add(v); });
+  const idx=[];
+  rows.forEach((r,i)=>{
+    if(inMG(i)&&getLevel(r)===1&&/^SC\d+$/i.test(r[L2c]||'')&&fgNames.has(r[L2c])&&notLocked(i)) idx.push(i);
+  });
+  return {idx,label:`SC 觸發權重（${idx.length} 行）`};
+}
+
+function refreshSolverScope(){
+  const sc=solverScopeIdx();
+  document.getElementById('solverScope').textContent=sc.label;
+  // 切換對象後舊結果失效
+  document.getElementById('solverResult').style.display='none';
+  document.getElementById('solverApplyBtn').style.display='none';
+  solverResultCache=null;
+}
+
+function rtpAtScale(idxList,baseW,k){
+  idxList.forEach(i=>{ rows[i].Weight=String(baseW[i]*k); });
+  const rtp=computeAll().totalRTP;
+  idxList.forEach(i=>{ rows[i].Weight=String(baseW[i]); }); // 還原
+  return rtp;
+}
+
+function solveScale(idxList,baseW,target){
+  const f0=rtpAtScale(idxList,baseW,0);
+  let hi=1, fhi=rtpAtScale(idxList,baseW,hi), tries=0;
+  const inc = fhi>=f0;
+  while(tries<64){
+    fhi=rtpAtScale(idxList,baseW,hi);
+    if((inc&&fhi>=target)||(!inc&&fhi<=target)) break;
+    hi*=2; tries++; if(hi>1e9) break;
+  }
+  const fmin=Math.min(f0,fhi), fmax=Math.max(f0,fhi);
+  if(target<fmin-1e-9||target>fmax+1e-9) return {ok:false,f0,fhi,min:fmin,max:fmax};
+  let a=0,b=hi;
+  for(let it=0;it<100;it++){
+    const m=(a+b)/2, fm=rtpAtScale(idxList,baseW,m);
+    if(Math.abs(fm-target)<1e-8) return {ok:true,k:m,rtp:fm};
+    if((fm<target)===inc) a=m; else b=m;
+  }
+  const k=(a+b)/2; return {ok:true,k,rtp:rtpAtScale(idxList,baseW,k)};
+}
+
+function openSolver(){
+  if(!rows.length){ showToast('請先載入 CSV'); return; }
+  // 有勾選 → 預設「勾選的行」；否則預設「0X 空手權重」
+  const modeEl=document.getElementById('solverScopeSel');
+  if(modeEl) modeEl.value = selected.size>0 ? 'selected' : 'zerox';
+  document.getElementById('solverCurrent').textContent=pct(computeAll().totalRTP,4);
+  refreshSolverScope();
+  document.getElementById('solverModal').classList.add('show');
+}
+function closeSolver(){ document.getElementById('solverModal').classList.remove('show'); }
+
+function runSolver(){
+  const sc=solverScopeIdx();
+  if(!sc.idx.length){ showToast('找不到可調整的行'); return; }
+  const targetPct=parseFloat(document.getElementById('solverTarget').value);
+  if(isNaN(targetPct)){ showToast('請輸入目標 RTP'); return; }
+  const target=targetPct/100;
+  const baseW={}; sc.idx.forEach(i=>baseW[i]=fv(rows[i].Weight));
+  const baseSum=sc.idx.reduce((s,i)=>s+baseW[i],0);
+  const resEl=document.getElementById('solverResult');
+  resEl.style.display='block';
+  if(baseSum<=0){
+    resEl.innerHTML=`<span class="bad">調整對象目前權重總和為 0，縮放無效。請改為勾選其他行。</span>`;
+    document.getElementById('solverApplyBtn').style.display='none'; return;
+  }
+  const r=solveScale(sc.idx,baseW,target);
+  if(!r.ok){
+    resEl.innerHTML=`<span class="bad">此對象無法達到目標。</span><br>可達範圍約 <b>${pct(r.min,4)}</b> ~ <b>${pct(r.max,4)}</b>（k=0 → ${pct(r.f0,4)}）。<br>請調整目標值或改變調整對象（勾選更多行）。`;
+    document.getElementById('solverApplyBtn').style.display='none';
+    solverResultCache=null; return;
+  }
+  solverResultCache={idxList:sc.idx,baseW,k:r.k};
+  resEl.innerHTML=`求得倍率 <span class="k">k = ${r.k.toFixed(4)}</span>　→　整體 RTP ≈ <span class="good">${pct(r.rtp,4)}</span><br>
+    <span style="color:var(--muted);font-size:11px">將把 ${sc.idx.length} 行的 weight 乘上 ${r.k.toFixed(4)}（四捨五入為整數後套用）</span>`;
+  document.getElementById('solverApplyBtn').style.display='inline-flex';
+}
+
+function applySolver(){
+  if(!solverResultCache) return;
+  const {idxList,baseW,k}=solverResultCache;
+  const changes=idxList.map(i=>({idx:i,oldVal:rows[i].Weight}));
+  pushUndo(changes);
+  idxList.forEach(i=>{
+    rows[i].Weight=String(Math.max(0,Math.round(baseW[i]*k)));
+    if(rows[i].Weight!==origWeights[i])changed.add(i); else changed.delete(i);
+  });
+  updateChangesUI(); renderEditor(); renderStats();
+  closeSolver(); showToast('已套用目標 RTP 調整');
+}
+
+/* ================= 報表排序 (H) ================= */
+function setMgSort(key){
+  if(mgSort.key===key) mgSort.dir*=-1;
+  else { mgSort.key=key; mgSort.dir = key==='name'?1:-1; }
+  renderStats();
+}
+function updateMgSortArrows(){
+  ['name','w','h','rtp','freq'].forEach(k=>{
+    const el=document.getElementById('mgSort'+k);
+    if(el) el.textContent = mgSort.key===k?(mgSort.dir>0?'▲':'▼'):'';
+  });
+}
+
+/* ================= 鍵盤導覽 (F) ================= */
+function onGridKey(e){
+  const inp=e.target;
+  if(!inp.classList||!inp.classList.contains('w-input')) return;
+  const idx=parseInt(inp.dataset.idx);
+  if(e.ctrlKey && (e.key==='ArrowUp'||e.key==='ArrowDown')){
+    e.preventDefault();
+    const step=e.shiftKey?10:1;
+    let nv=fv(inp.value)+(e.key==='ArrowUp'?step:-step);
+    if(nv<0) nv=0;
+    inp.value=String(nv);
+    pendingFocusIdx=idx;
+    inp.dispatchEvent(new Event('change'));
+    return;
+  }
+  if(e.key==='Enter'||e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    const dir=(e.key==='ArrowUp')?-1:1;
+    const inputs=[...document.querySelectorAll('#editBody .w-input')];
+    const pos=inputs.findIndex(x=>parseInt(x.dataset.idx)===idx);
+    let np=pos+dir;
+    while(np>=0&&np<inputs.length&&inputs[np].disabled) np+=dir;
+    const targetIdx=(np>=0&&np<inputs.length)?parseInt(inputs[np].dataset.idx):null;
+    if(String(inp.value)!==String(rows[idx].Weight)){
+      pendingFocusIdx=targetIdx;
+      inp.dispatchEvent(new Event('change'));
+    } else if(targetIdx!==null){
+      inputs[np].focus(); inputs[np].select();
+    }
+  }
+}
+
+/* ================= 主題切換 (I) ================= */
+function toggleTheme(){
+  const light=document.body.classList.toggle('light');
+  try{ localStorage.setItem('deckWE_theme', light?'light':'dark'); }catch(e){}
+}
+
+/* ================= 雙檔並排比較 (C) ================= */
+// 用給定 rows/levelCols 計算，暫時替換全域再還原
+function computeAllFor(rowsArr,lc){
+  const sR=rows,sLC=levelCols,sCOLS=COLS;
+  rows=rowsArr; levelCols=lc; COLS=[...lc,'Count','Avg','Weight'];
+  let res=null; try{ res=computeAll(); }catch(err){ res=null; }
+  rows=sR; levelCols=sLC; COLS=sCOLS;
+  return res;
+}
+// 依 level 欄位建立 path→weight
+function buildPathWeights(rowsArr,lc){
+  const map={}; const stk=new Array(lc.length).fill(null);
+  const lvOf=r=>{ for(let i=lc.length-1;i>=0;i--){ if(r[lc[i]]&&String(r[lc[i]]).trim())return i; } return 0; };
+  rowsArr.forEach(r=>{
+    const lv=lvOf(r); stk[lv]=r[lc[lv]]||''; for(let d=lv+1;d<lc.length;d++)stk[d]=null;
+    map[stk.slice(0,lv+1).join(' › ')]=r.Weight;
+  });
+  return map;
+}
+function handleCompareFile(text){
+  if(!rows.length){ showToast('請先載入主檔案'); return; }
+  let cRows=parseCSV(text);
+  if(!cRows.length){ showToast('比較檔案解析失敗'); return; }
+  let cLC=detectLevelCols(Object.keys(cRows[0]||{}));
+  let alignNote='';
+  // 主檔若是用某個分組載入的，把比較檔也攤平到「同一個分組」再比，兩邊層級才對齊
+  if(window._currentGroup!=null){
+    const g=detectGroupLayer(cRows);
+    if(g && g.groups.includes(window._currentGroup)){
+      cRows=collapseGroup(cRows, window._currentGroup, g.level, g.levelCols);
+      cLC=detectLevelCols(Object.keys(cRows[0]||{}));
+      alignNote=`（已對齊「${window._currentGroup}」）`;
+    } else if(g){
+      showToast(`比較檔沒有「${window._currentGroup}」分組，無法對齊比較`);
+      return;
+    } // g 為 null：比較檔本身就是攤平/無分組結構 → 直接比
+  }
+  showFileCompare(cRows,cLC,alignNote);
+}
+function showFileCompare(cRows,cLC,alignNote){
+  const a=computeAll();
+  const b=computeAllFor(cRows,cLC);
+  const body=document.getElementById('fileCompareBody');
+  if(!b){ body.innerHTML='<div class="cmp-none">比較檔案計算失敗，請確認格式。</div>'; document.getElementById('fileCompareModal').classList.add('show'); return; }
+  document.getElementById('fileCompareTitle').textContent=`檔案比較 — 目前 vs 載入檔案${alignNote||''}`;
+
+  const kdefP=(cur,oth)=>{ const d=cur-oth; return `<span class="v">${pct(cur,4)}</span><span class="v">${pct(oth,4)}</span><span class="v" style="color:${Math.abs(d)<1e-9?'var(--muted)':(d>0?'var(--green)':'var(--red)')}">${d>0?'+':''}${(d*100).toFixed(4)}%</span>`; };
+  const kdefN=(cur,oth)=>{ const d=cur-oth; return `<span class="v">${num(cur,2)}</span><span class="v">${num(oth,2)}</span><span class="v" style="color:${Math.abs(d)<1e-9?'var(--muted)':(d>0?'var(--green)':'var(--red)')}">${d>0?'+':''}${d.toFixed(2)}</span>`; };
+  let grid='<div class="cmp-kpi-grid"><div class="h">指標</div><div class="h r">目前</div><div class="h r">載入檔</div><div class="h r">Δ</div>';
+  grid+=`<div class="lbl">整體 RTP</div>${kdefP(a.totalRTP,b.totalRTP)}`;
+  grid+=`<div class="lbl">MG RTP</div>${kdefP(a.mgRTP,b.mgRTP)}`;
+  grid+=`<div class="lbl">FG RTP</div>${kdefP(a.fgRTP,b.fgRTP)}`;
+  grid+=`<div class="lbl">Hit% MG</div>${kdefP(a.hitMG,b.hitMG)}`;
+  grid+=`<div class="lbl">Hit% 含FG</div>${kdefP(a.hitFG,b.hitFG)}`;
+  grid+=`<div class="lbl">Cycle</div>${kdefN(a.cycle,b.cycle)}`;
+  grid+=`<div class="lbl">FG 均倍</div>${kdefN(a.avgBei,b.avgBei)}`;
+  grid+='</div>';
+
+  // weight 差異
+  const mapA=buildPathWeights(rows,levelCols);
+  const mapB=buildPathWeights(cRows,cLC);
+  const keys=[...new Set([...Object.keys(mapA),...Object.keys(mapB)])];
+  const diffs=keys.filter(k=>String(mapA[k]??'')!==String(mapB[k]??''));
+  let tbl;
+  if(diffs.length===0){
+    tbl='<div class="cmp-none" style="padding:20px 0">兩檔 weight 完全相同</div>';
+  } else {
+    tbl=`<div class="section-title" style="margin:4px 0 8px">Weight 差異（${diffs.length} 處）</div>`;
+    tbl+='<table class="cmp-table"><thead><tr><th>路徑</th><th style="text-align:right">目前</th><th></th><th style="text-align:right">載入檔</th></tr></thead><tbody>';
+    diffs.forEach(k=>{
+      tbl+=`<tr><td class="cmp-path">${k}</td><td style="text-align:right" class="cmp-new">${mapA[k]??'—'}</td><td style="text-align:center"><span class="cmp-arrow">→</span></td><td style="text-align:right" class="cmp-old">${mapB[k]??'—'}</td></tr>`;
+    });
+    tbl+='</tbody></table>';
+  }
+  body.innerHTML=grid+tbl;
+  document.getElementById('fileCompareModal').classList.add('show');
+}
+function closeFileCompare(){ document.getElementById('fileCompareModal').classList.remove('show'); }
+
+/* -------- VERSION MANAGEMENT -------- */
+const VER_KEY='deckWE_versions';
+let currentVersionId=null;
+
+function getVersions(){
+  try{ return JSON.parse(localStorage.getItem(VER_KEY)||'[]'); }
+  catch(e){ return []; }
+}
+
+function saveVersions(vers){
+  try{ localStorage.setItem(VER_KEY,JSON.stringify(vers)); return true; }
+  catch(e){
+    // 空間不足：從最舊版本（陣列尾端）開始刪，逐一重試
+    let pruned=0;
+    while(vers.length>1){
+      vers.pop(); pruned++;
+      try{ localStorage.setItem(VER_KEY,JSON.stringify(vers)); showToast(`空間不足，已自動清掉 ${pruned} 個較舊版本`); return true; }
+      catch(e2){}
+    }
+    showToast('儲存失敗：單一版本已超過瀏覽器容量');
+    return false;
+  }
+}
+
+// 牌庫結構指紋：層欄位 + 列數 + 名稱雜湊。用來確認版本屬於同一副牌庫
+function deckSignature(){
+  const names=rows.map(r=>getLevelVal(r)).join('');
+  const str=levelCols.join(',')+'|'+rows.length+'|'+names;
+  let h=0; for(let i=0;i<str.length;i++){ h=(h*31+str.charCodeAt(i))|0; }
+  return levelCols.join(',')+'#'+rows.length+'#'+h;
+}
+
+// 極精簡快照：只存 Weight 欄（結構同目前牌庫，不重存），體積僅數十 KB
+function getSnapshot(){
+  return{
+    v:3,
+    sig:deckSignature(),
+    w:rows.map(r=>r.Weight),
+    maxWin:maxWin===Infinity?null:maxWin,
+    changedSet:[...changed]
+  };
+}
+
+// 將快照還原成統一狀態。v3 只存權重，套回目前載入的牌庫結構
+function snapToState(s){
+  if(s&&s.v===3&&Array.isArray(s.w)){
+    const rws=rows.map((r,i)=>{const o={};COLS.forEach(c=>o[c]=r[c]);o.Weight=s.w[i]!==undefined?s.w[i]:r.Weight;return o;});
+    return {rows:rws,origWeights:origWeights.slice(),currentWeights:rws.map(r=>r.Weight),levelCols:levelCols.slice(),weightsOnly:true,sig:s.sig};
+  }
+  if(s&&s.v===2&&Array.isArray(s.data)){
+    const cols=s.cols||[...(s.levelCols||[]),'Count','Avg','Weight'];
+    const rws=s.data.map(arr=>{const o={};cols.forEach((c,j)=>o[c]=arr[j]!==undefined?arr[j]:'');return o;});
+    const lc=s.levelCols&&s.levelCols.length?s.levelCols:cols.filter(c=>/^L\d+$/.test(c));
+    const cw=rws.map(r=>r.Weight);
+    return {rows:rws,origWeights:s.ow||cw.slice(),currentWeights:cw,levelCols:lc};
+  }
+  // 舊格式 v1
+  return {rows:s.rows||[],origWeights:s.origWeights||[],currentWeights:s.currentWeights||s.origWeights||[],levelCols:s.levelCols||['L1','L2','L3','L4']};
+}
+
+function quickSave(){
+  if(!rows.length){ showToast('請先載入 CSV'); return; }
+  const noteEl=document.getElementById('saveNoteInput');
+  const note=noteEl?noteEl.value.trim():'';
+  const vers=getVersions();
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const changedCount=changed.size;
+  vers.unshift({
+    id,
+    time:new Date().toISOString(),
+    note,
+    changedCount,
+    snapshot:getSnapshot()
+  });
+  // 最多保留 50 個版本
+  if(vers.length>50) vers.length=50;
+  const ok=saveVersions(vers);
+  if(!ok) return;
+  currentVersionId=id;
+  if(noteEl) noteEl.value='';
+  showToast(`已暫存${note?' — '+note:''}`);
+  renderVersionList();
+}
+
+function restoreVersion(id){
+  const vers=getVersions();
+  const ver=vers.find(v=>v.id===id);
+  if(!ver||!ver.snapshot) return;
+  const s=ver.snapshot;
+  // v3 只存權重：需目前已載入且結構相符的牌庫
+  if(s.v===3){
+    if(!rows.length){ showToast('請先載入對應的牌庫再還原'); return; }
+    if(s.w.length!==rows.length || (s.sig&&s.sig!==deckSignature())){
+      showToast('此版本屬於不同的牌庫，無法還原'); return;
+    }
+  }
+  const st=snapToState(s);
+
+  levelCols=st.levelCols&&st.levelCols.length?st.levelCols:['L1','L2','L3','L4'];
+  COLS=[...levelCols,'Count','Avg','Weight'];
+  rows=st.rows;
+  origWeights=st.origWeights;
+  st.currentWeights.forEach((w,i)=>{ if(rows[i]) rows[i].Weight=w; });
+  changed.clear();
+  selected.clear();
+  locked.clear();
+  if(s.changedSet) s.changedSet.forEach(i=>changed.add(i));
+  else rows.forEach((r,i)=>{ if(r.Weight!==origWeights[i]) changed.add(i); });
+  undoStack=[];
+  redoStack=[];
+
+  if(s.maxWin!==null&&s.maxWin!==undefined){
+    maxWin=s.maxWin;
+    document.getElementById('maxWinInput').value=s.maxWin;
+  } else {
+    maxWin=Infinity;
+    document.getElementById('maxWinInput').value='';
+  }
+
+  // 重建 UI
+  const maxLv=levelCols.length;
+  visibleLevels=new Set(Array.from({length:maxLv},(_,i)=>i));
+  const lvlWrap=document.getElementById('lvlBtnWrap');
+  lvlWrap.innerHTML='';
+  levelCols.forEach((col,i)=>{
+    const btn=document.createElement('button');
+    btn.className='lvl-toggle on';btn.id='lvlBtn'+i;
+    btn.textContent=col;btn.onclick=()=>toggleLevel(i);
+    lvlWrap.appendChild(btn);
+  });
+
+  const sections=[...new Set(rows.map(r=>r[levelCols[0]]).filter(Boolean))];
+  visibleSections=new Set(sections);
+  const secWrap=document.getElementById('secBtnWrap');
+  if(secWrap){
+    secWrap.innerHTML='';
+    sections.forEach(s2=>{
+      const btn=document.createElement('button');
+      btn.className='lvl-toggle on';btn.id='secBtn'+s2;
+      btn.textContent=s2;btn.onclick=()=>toggleSection(s2);
+      secWrap.appendChild(btn);
+    });
+  }
+
+  populateBranchFilter();
+
+  document.getElementById('dropOverlay').style.display='none';
+  document.getElementById('appNav').style.display='flex';
+  document.getElementById('statsEmpty').style.display='none';
+  document.getElementById('statsContent').style.display='block';
+
+  currentVersionId=id;
+  updateChangesUI();
+  renderStats();
+  renderEditor();
+  renderVersionList();
+  showToast('已還原到此版本');
+}
+
+function deleteVersion(id){
+  let vers=getVersions();
+  vers=vers.filter(v=>v.id!==id);
+  saveVersions(vers);
+  if(currentVersionId===id) currentVersionId=null;
+  renderVersionList();
+}
+
+function clearAllVersions(){
+  if(!confirm('確定清空所有暫存版本？')) return;
+  localStorage.removeItem(VER_KEY);
+  currentVersionId=null;
+  renderVersionList();
+  showToast('已清空所有版本');
+}
+
+function toggleVersionPanel(){
+  const panel=document.getElementById('versionPanel');
+  const showing=panel.style.display==='flex';
+  panel.style.display=showing?'none':'flex';
+  if(!showing) renderVersionList();
+}
+
+function renderVersionList(){
+  const list=document.getElementById('versionList');
+  const countEl=document.getElementById('versionCount');
+  const vers=getVersions();
+  countEl.textContent=`${vers.length} 個版本`;
+
+  // 顯示目前佔用容量（localStorage 上限約 5MB）
+  const infoEl=document.getElementById('verStorageInfo');
+  if(infoEl){
+    const bytes=(localStorage.getItem(VER_KEY)||'').length;
+    const kb=bytes/1024;
+    infoEl.textContent=`localStorage 佔用：${kb<1024?kb.toFixed(0)+' KB':(kb/1024).toFixed(2)+' MB'} / 約 5 MB`;
+  }
+
+  if(vers.length===0){
+    list.innerHTML='<div class="ver-empty">尚無暫存版本<br><br><span style="font-size:10px">按「暫存」或 Ctrl+S 建立第一個版本</span></div>';
+    return;
+  }
+
+  list.innerHTML='';
+  vers.forEach(v=>{
+    const d=document.createElement('div');
+    d.className='ver-item'+(v.id===currentVersionId?' active':'');
+
+    const t=new Date(v.time);
+    const timeStr=`${t.getMonth()+1}/${t.getDate()} ${t.getHours().toString().padStart(2,'0')}:${t.getMinutes().toString().padStart(2,'0')}:${t.getSeconds().toString().padStart(2,'0')}`;
+
+    d.innerHTML=`
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div class="ver-time">${timeStr}</div>
+        <div class="ver-meta"><span>${v.changedCount||0} 項已修改</span></div>
+      </div>
+      <div class="ver-name-wrap" style="margin-top:4px">
+        <input type="text" class="ver-name-edit" value="${(v.note||'').replace(/"/g,'&quot;')}" placeholder="點此輸入名稱..." data-id="${v.id}" onchange="renameVersion('${v.id}',this.value)" onclick="event.stopPropagation()">
+      </div>
+      <div class="ver-actions">
+        <button class="restore" onclick="event.stopPropagation();restoreVersion('${v.id}')">還原</button>
+        <button onclick="event.stopPropagation();compareVersion('${v.id}')" style="color:var(--accent2);border-color:rgba(56,189,248,0.3)">比較</button>
+        <button class="del" onclick="event.stopPropagation();deleteVersion('${v.id}')">刪除</button>
+      </div>`;
+    list.appendChild(d);
+  });
+}
+
+function renameVersion(id,newName){
+  const vers=getVersions();
+  const ver=vers.find(v=>v.id===id);
+  if(ver){
+    ver.note=newName.trim();
+    saveVersions(vers);
+    showToast('已更新名稱');
+  }
+}
+
+function compareVersion(id){
+  const vers=getVersions();
+  const ver=vers.find(v=>v.id===id);
+  if(!ver||!ver.snapshot||!rows.length) return;
+  if(ver.snapshot.v===3){
+    if(ver.snapshot.w.length!==rows.length || (ver.snapshot.sig&&ver.snapshot.sig!==deckSignature())){
+      showToast('此版本屬於不同的牌庫，無法比較'); return;
+    }
+  }
+  const snapWeights=snapToState(ver.snapshot).currentWeights;
+
+  // 建立 parent chain 用來顯示完整路徑
+  const parentOf={};
+  const stk=new Array(levelCols.length).fill(-1);
+  rows.forEach((r,i)=>{
+    const lv=getLevel(r);
+    stk[lv]=i;
+    for(let d=lv+1;d<levelCols.length;d++) stk[d]=-1;
+    if(lv>0&&stk[lv-1]>=0) parentOf[i]=stk[lv-1];
+  });
+  function getFullPath(i){
+    const parts=[];
+    let cur=i;
+    while(cur!==undefined&&cur>=0){
+      parts.unshift(getLevelVal(rows[cur]));
+      cur=parentOf[cur];
+    }
+    return parts.join(' › ');
+  }
+
+  const diffs=[];
+  rows.forEach((r,i)=>{
+    const curW=r.Weight;
+    const snapW=snapWeights[i]!==undefined?snapWeights[i]:'';
+    if(String(curW)!==String(snapW)){
+      diffs.push({path:getFullPath(i),snapW,curW});
+    }
+  });
+
+  const nameStr=ver.note||new Date(ver.time).toLocaleString('zh-TW');
+  document.getElementById('compareTitle').textContent=`與「${nameStr}」比較 — ${diffs.length} 處差異`;
+
+  const body=document.getElementById('compareBody');
+  if(diffs.length===0){
+    body.innerHTML='<div class="cmp-none">完全相同，沒有任何差異</div>';
+  } else {
+    let html='<table class="cmp-table"><thead><tr><th>路徑</th><th style="text-align:right">暫存值</th><th></th><th style="text-align:right">目前值</th></tr></thead><tbody>';
+    diffs.forEach(d=>{
+      html+=`<tr>
+        <td class="cmp-path">${d.path}</td>
+        <td style="text-align:right" class="cmp-old">${d.snapW}</td>
+        <td style="text-align:center"><span class="cmp-arrow">→</span></td>
+        <td style="text-align:right" class="cmp-new">${d.curW}</td>
+      </tr>`;
+    });
+    html+='</tbody></table>';
+    body.innerHTML=html;
+  }
+
+  document.getElementById('compareModal').style.display='flex';
+}
+
+function closeCompare(){
+  document.getElementById('compareModal').style.display='none';
+}
+
+function showToast(msg){
+  let t=document.getElementById('verToast');
+  if(!t){
+    t=document.createElement('div');
+    t.id='verToast';
+    t.className='ver-toast';
+    document.body.appendChild(t);
+  }
+  t.textContent=msg;
+  t.style.opacity='1';
+  clearTimeout(t._timer);
+  t._timer=setTimeout(()=>{ t.style.opacity='0'; },2500);
+}
+</script>
+</body>
+</html>

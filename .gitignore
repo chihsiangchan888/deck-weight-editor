@@ -1,0 +1,9 @@
+# 這是公開 repo，牌庫資料一律不得進版控
+*.csv
+*.tsv
+*.xlsx
+
+# 作業系統雜項
+Thumbs.db
+Desktop.ini
+.DS_Store
