@@ -103,6 +103,7 @@ table.edit-table{width:100%;border-collapse:collapse;min-width:640px}
 .w-input:focus{outline:none;border-color:var(--accent)}
 .w-input.mod{border-color:rgba(245,158,66,0.5);background:rgba(245,158,66,0.06);color:var(--amber)}
 .w-input.zero-pool{border-color:rgba(248,113,113,0.6);background:rgba(248,113,113,0.1);color:var(--red)}
+.w-input.dec-warn{border-color:rgba(245,158,66,0.7);background:rgba(245,158,66,0.12);color:var(--amber)}
 .live-stat{display:flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:4px 10px}
 .ls-label{font-size:9px;color:var(--muted);letter-spacing:0.04em;text-transform:uppercase;white-space:nowrap}
 .ls-val{font-size:13px;font-weight:500;margin-left:4px;white-space:nowrap}
@@ -1223,14 +1224,39 @@ function renderEditor(){
     }
   });
 
-  // 更新警告列
+  // 偵測小數權重（權重應為整數，小數視為意外）；1.0 這種整數值不算
+  const pathOf=(idx)=>{
+    const parts=[]; let cur=idx;
+    while(cur!==undefined&&cur>=0){
+      parts.unshift(getLevelVal(rows[cur]));
+      const pk=parentKeys[cur];
+      cur=(pk&&pk.startsWith('p'))?parseInt(pk.slice(1)):undefined;
+    }
+    return parts.join(' › ');
+  };
+  const decimalRows=[];
+  rows.forEach((r,i)=>{
+    const w=fv(r.Weight);
+    if(String(r.Weight).trim()!==''&&w%1!==0) decimalRows.push({path:pathOf(i),idx:i,val:String(r.Weight).trim()});
+  });
+
+  // 更新警告列（全零池 + 小數權重）
   const warnEl=document.getElementById('allZeroWarning');
   const warnMsg=document.getElementById('allZeroMsg');
+  const msgs=[];
   if(zeroPoolInfo.length>0){
-    warnEl.style.display='flex';
-    warnMsg.innerHTML='子層權重全部為 0：'+zeroPoolInfo.map(z=>
+    msgs.push('子層權重全部為 0：'+zeroPoolInfo.map(z=>
       `<span onclick="jumpToRow(${z.idx})" style="color:var(--red);text-decoration:underline;cursor:pointer;margin:0 2px" title="${z.path}">${z.path}</span>`
-    ).join('、');
+    ).join('、'));
+  }
+  if(decimalRows.length>0){
+    msgs.push('Weight 有小數（應為整數）：'+decimalRows.map(d=>
+      `<span onclick="jumpToRow(${d.idx})" style="color:var(--amber);text-decoration:underline;cursor:pointer;margin:0 2px" title="${d.path} = ${d.val}">${d.path} (${d.val})</span>`
+    ).join('、'));
+  }
+  if(msgs.length){
+    warnEl.style.display='flex';
+    warnMsg.innerHTML=msgs.join('<br>');
   } else {
     warnEl.style.display='none';
   }
@@ -1342,7 +1368,8 @@ function renderEditor(){
     const wTd=document.createElement('td');wTd.className='w-col';
     const inp=document.createElement('input');
     const isZeroPool=zeroPools.has(parentKeys[r._idx]);
-    inp.type='number';inp.className='w-input'+(isChg?' mod':'')+(isZeroPool?' zero-pool':'');
+    const isDec=String(r.Weight).trim()!==''&&fv(r.Weight)%1!==0;
+    inp.type='number';inp.className='w-input'+(isChg?' mod':'')+(isZeroPool?' zero-pool':'')+(isDec?' dec-warn':'');
     inp.value=r.Weight;inp.min=0;inp.dataset.idx=r._idx;
     if(isLocked) inp.disabled=true;
     if(isChg) inp.title=`原值 ${origWeights[r._idx]} → 現值 ${r.Weight}`;
