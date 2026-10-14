@@ -1730,10 +1730,12 @@ function beginLoad(text){
   const parsed=parseCSV(text);
   if(!parsed.length){ loadData(text); return; }
   const g=detectGroupLayer(parsed);
-  window._src={rows:parsed, g};
   if(g && g.groups.length>=2){
+    window._pendingSrc={rows:parsed, g}; // 選定分組才換掉目前資料；取消就維持原狀
     showGroupPicker(g.groups);
   } else {
+    window._src={rows:parsed, g};
+    window._currentGroup=null;           // 清掉上一份檔的分組狀態
     hideGroupSwitcher();
     loadData(null, parsed);
   }
@@ -1838,6 +1840,9 @@ function showGroupPicker(groups){
 }
 
 function pickGroupIdx(i){
+  if(window._pendingSrc){                // 新匯入的檔：換上新資料，上一份檔的編輯不寫進來
+    window._src=window._pendingSrc; window._pendingSrc=null; window._currentGroup=null;
+  }
   const src=window._src;
   document.getElementById('groupModal').classList.remove('show');
   if(!src) return;
@@ -1845,6 +1850,7 @@ function pickGroupIdx(i){
 }
 
 function cancelGroupPick(){
+  window._pendingSrc=null;
   document.getElementById('groupModal').classList.remove('show');
 }
 
@@ -2232,7 +2238,7 @@ function getSnapshot(){
 // 將快照還原成統一狀態。v3 只存權重，套回目前載入的牌庫結構
 function snapToState(s){
   if(s&&s.v===3&&Array.isArray(s.w)){
-    const rws=rows.map((r,i)=>{const o={};COLS.forEach(c=>o[c]=r[c]);o.Weight=s.w[i]!==undefined?s.w[i]:r.Weight;return o;});
+    const rws=rows.map((r,i)=>{const o={};COLS.forEach(c=>o[c]=r[c]);o.Weight=s.w[i]!==undefined?s.w[i]:r.Weight;if(r._srcIdx!=null)o._srcIdx=r._srcIdx;return o;}); // 保留 _srcIdx，分組模式匯出才寫得回原始列
     return {rows:rws,origWeights:origWeights.slice(),currentWeights:rws.map(r=>r.Weight),levelCols:levelCols.slice(),weightsOnly:true,sig:s.sig};
   }
   if(s&&s.v===2&&Array.isArray(s.data)){
